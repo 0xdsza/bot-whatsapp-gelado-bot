@@ -7,101 +7,86 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_PATH = path.join(__dirname, '../data/customCommands.json');
 
-// Cache em memória para evitar ler disco toda hora
+const CREATION_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
 let commandsCache = null;
 
-// Controle de estado: quem está criando comando
-// Formato: { 'remoteJid': 'nomeDoComandoSendoCriado' }
+// { remoteJid: { commandName, expiresAt } }
 const activeCreations = {};
 
-/**
- * Carrega os comandos do arquivo JSON
- */
 const loadCommands = async () => {
     if (commandsCache) return commandsCache;
-
     try {
         const data = await fs.readFile(DB_PATH, 'utf8');
         commandsCache = JSON.parse(data);
-    } catch (error) {
-        // Se arquivo não existe, cria vazio
+    } catch {
         commandsCache = {};
         await saveCommandsToDisk();
     }
     return commandsCache;
 };
 
-/**
- * Salva os comandos no disco
- */
 const saveCommandsToDisk = async () => {
+    const tmp = DB_PATH + '.tmp';
     try {
-        await fs.writeFile(DB_PATH, JSON.stringify(commandsCache, null, 2));
+        await fs.writeFile(tmp, JSON.stringify(commandsCache, null, 2));
+        await fs.rename(tmp, DB_PATH);
     } catch (error) {
         console.error('Erro ao salvar comandos:', error);
+        try { await fs.unlink(tmp); } catch (_) {}
     }
 };
 
-/**
- * Inicia o processo de criação de um comando
- */
 export const startCreation = (remoteJid, commandName) => {
-    activeCreations[remoteJid] = commandName.toLowerCase();
+    activeCreations[remoteJid] = {
+        commandName: commandName.toLowerCase(),
+        expiresAt: Date.now() + CREATION_TTL_MS
+    };
 };
 
-/**
- * Verifica se o usuário está criando um comando e processa o conteúdo
- */
 export const handleCreationStep = async (instance, remoteJid, message, messageId) => {
-    const commandName = activeCreations[remoteJid];
-    
-    if (!commandName) return false; // Não está criando nada
+    const entry = activeCreations[remoteJid];
+
+    if (!entry) return false;
+
+    if (entry.expiresAt < Date.now()) {
+        delete activeCreations[remoteJid];
+        return false;
+    }
+
+    const { commandName } = entry;
 
     try {
-        // Carrega comandos existentes
         await loadCommands();
 
         const isSticker = message.message?.stickerMessage;
         let commandData;
 
         if (isSticker) {
-            // Processa Sticker
             try {
                 const mediaData = await downloadMedia(instance, message);
-                if (!mediaData || !mediaData.base64) {
-                    throw new Error('Falha ao baixar sticker');
-                }
-                // Salva apenas o base64 puro
-                commandData = {
-                    type: 'sticker',
-                    content: mediaData.base64 
-                };
+                if (!mediaData?.base64) throw new Error('Falha ao baixar sticker');
+                commandData = { type: 'sticker', content: mediaData.base64 };
             } catch (err) {
                 console.error('Erro ao baixar sticker para custom command:', err);
                 await sendReply(instance, remoteJid, '❌ Erro ao salvar o sticker. Tente novamente.', messageId);
-                return true; 
+                return true;
             }
         } else {
-            // Processa Texto
-            const textContent = message.message?.conversation || 
-                               message.message?.extendedTextMessage?.text || '';
-            
+            const textContent =
+                message.message?.conversation ||
+                message.message?.extendedTextMessage?.text ||
+                '';
             if (!textContent) {
                 await sendReply(instance, remoteJid, '❌ Conteúdo inválido. Envie texto ou um sticker.', messageId);
                 return true;
             }
-
-            commandData = {
-                type: 'text',
-                content: textContent
-            };
+            commandData = { type: 'text', content: textContent };
         }
 
-        // Salva o novo comando (sobrescreve se existir)
         commandsCache[commandName] = commandData;
         await saveCommandsToDisk();
 
-        // Limpa o estado
         delete activeCreations[remoteJid];
 
         await sendReply(
@@ -110,24 +95,19 @@ export const handleCreationStep = async (instance, remoteJid, message, messageId
             `✅ Comando *!${commandName}* criado/atualizado com sucesso!`,
             messageId
         );
-        return true; // Processado com sucesso
+        return true;
     } catch (error) {
         console.error('Erro ao salvar custom command:', error);
+        delete activeCreations[remoteJid];
         return false;
     }
 };
 
-/**
- * Busca o conteúdo de um comando personalizado
- */
 export const getCustomCommand = async (commandName) => {
     await loadCommands();
     return commandsCache[commandName.toLowerCase()];
 };
 
-/**
- * Lista todos os comandos personalizados
- */
 export const listCustomCommands = async () => {
     await loadCommands();
     return Object.keys(commandsCache);

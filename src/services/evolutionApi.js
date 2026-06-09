@@ -1,35 +1,46 @@
 import axios from 'axios';
-import dotenv from 'dotenv';
 
-dotenv.config();
+const API_TIMEOUT = 30_000;
+const MAX_RETRIES = 3;
 
-const EVOLUTION_API_URL = process.env.EVOLUTION_API_URL;
-const EVOLUTION_API_KEY = process.env.EVOLUTION_API_KEY;
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-// Cliente axios configurado
-const api = axios.create({
-    baseURL: EVOLUTION_API_URL,
-    headers: {
-        'Content-Type': 'application/json',
-        'apikey': EVOLUTION_API_KEY
+let _api = null;
+
+const getApi = () => {
+    if (!_api) {
+        _api = axios.create({
+            baseURL: process.env.EVOLUTION_API_URL,
+            timeout: API_TIMEOUT,
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': process.env.EVOLUTION_API_KEY
+            }
+        });
     }
-});
+    return _api;
+};
 
-/**
- * Envia uma mensagem de texto
- */
+const withRetry = async (fn) => {
+    let lastError;
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        try {
+            return await fn();
+        } catch (err) {
+            lastError = err;
+            const isNetworkError = !err.response;
+            if (!isNetworkError || attempt >= MAX_RETRIES) throw err;
+            await sleep(2 ** attempt * 1000);
+        }
+    }
+    throw lastError;
+};
+
 export const sendMessage = async (instance, remoteJid, text, mentions = []) => {
     try {
-        const payload = {
-            number: remoteJid,
-            text: text
-        };
-
-        if (mentions && mentions.length > 0) {
-            payload.mentioned = mentions;
-        }
-
-        const response = await api.post(`/message/sendText/${instance}`, payload);
+        const payload = { number: remoteJid, text };
+        if (mentions.length > 0) payload.mentioned = mentions;
+        const response = await withRetry(() => getApi().post(`/message/sendText/${instance}`, payload));
         return response.data;
     } catch (error) {
         console.error('Erro ao enviar mensagem:', error.response?.data || error.message);
@@ -37,22 +48,15 @@ export const sendMessage = async (instance, remoteJid, text, mentions = []) => {
     }
 };
 
-/**
- * Envia uma resposta (reply) a uma mensagem específica
- */
 export const sendReply = async (instance, remoteJid, text, messageId) => {
     try {
-        const response = await api.post(`/message/sendText/${instance}`, {
-            number: remoteJid,
-            text: text,
-            quoted: {
-                key: {
-                    remoteJid: remoteJid,
-                    fromMe: false,
-                    id: messageId
-                }
-            }
-        });
+        const response = await withRetry(() =>
+            getApi().post(`/message/sendText/${instance}`, {
+                number: remoteJid,
+                text,
+                quoted: { key: { remoteJid, fromMe: false, id: messageId } }
+            })
+        );
         return response.data;
     } catch (error) {
         console.error('Erro ao enviar reply:', error.response?.data || error.message);
@@ -60,17 +64,16 @@ export const sendReply = async (instance, remoteJid, text, messageId) => {
     }
 };
 
-/**
- * Envia uma imagem
- */
 export const sendImage = async (instance, remoteJid, imageUrl, caption = '') => {
     try {
-        const response = await api.post(`/message/sendMedia/${instance}`, {
-            number: remoteJid,
-            mediatype: 'image',
-            media: imageUrl,
-            caption: caption
-        });
+        const response = await withRetry(() =>
+            getApi().post(`/message/sendMedia/${instance}`, {
+                number: remoteJid,
+                mediatype: 'image',
+                media: imageUrl,
+                caption
+            })
+        );
         return response.data;
     } catch (error) {
         console.error('Erro ao enviar imagem:', error.response?.data || error.message);
@@ -78,18 +81,15 @@ export const sendImage = async (instance, remoteJid, imageUrl, caption = '') => 
     }
 };
 
-/**
- * Envia um sticker
- */
 export const sendSticker = async (instance, remoteJid, stickerData, options = {}) => {
     try {
-        const payload = {
-            number: remoteJid,
-            sticker: stickerData,
-            ...options
-        };
-
-        const response = await api.post(`/message/sendSticker/${instance}`, payload);
+        const response = await withRetry(() =>
+            getApi().post(`/message/sendSticker/${instance}`, {
+                number: remoteJid,
+                sticker: stickerData,
+                ...options
+            })
+        );
         return response.data;
     } catch (error) {
         console.error('Erro ao enviar sticker:', JSON.stringify(error.response?.data || error.message, null, 2));
@@ -97,15 +97,11 @@ export const sendSticker = async (instance, remoteJid, stickerData, options = {}
     }
 };
 
-/**
- * Pega informações do grupo
- */
 export const getGroupMetadata = async (instance, groupJid) => {
     try {
-        // Tenta o endpoint findGroupInfos (plural) que é o comum
-        const response = await api.get(`/group/findGroupInfos/${instance}`, {
-            params: { groupJid }
-        });
+        const response = await withRetry(() =>
+            getApi().get(`/group/findGroupInfos/${instance}`, { params: { groupJid } })
+        );
         return response.data;
     } catch (error) {
         console.error('Erro ao buscar metadata do grupo:', error.response?.data || error.message);
@@ -113,29 +109,19 @@ export const getGroupMetadata = async (instance, groupJid) => {
     }
 };
 
-/**
- * Converte mídia de uma mensagem para Base64
- */
 export const downloadMedia = async (instance, messageData, convertToMp4 = false) => {
     try {
-        // Endpoint para buscar o base64 de uma mensagem de mídia
-        const response = await api.post(`/chat/getBase64FromMediaMessage/${instance}`, {
-            message: messageData,
-            convertToMp4: convertToMp4
-        });
-        
-        return response.data; 
+        const response = await withRetry(() =>
+            getApi().post(`/chat/getBase64FromMediaMessage/${instance}`, {
+                message: messageData,
+                convertToMp4
+            })
+        );
+        return response.data;
     } catch (error) {
         console.error('Erro ao converter mídia:', error.response?.data || error.message);
         throw error;
     }
 };
 
-export default {
-    sendMessage,
-    sendReply,
-    sendImage,
-    sendSticker,
-    getGroupMetadata,
-    downloadMedia
-};
+export default { sendMessage, sendReply, sendImage, sendSticker, getGroupMetadata, downloadMedia };

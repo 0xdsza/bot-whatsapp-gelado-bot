@@ -8,16 +8,17 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const DB_PATH = path.join(__dirname, '../data/imageRank.json');
 
-// Cache
+const REGISTRATION_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+// In-memory DB — single source of truth; only load from disk when null
 let imageDb = null;
 
-// Setup flow state
+// { remoteJid: { expiresAt } }
 const activeRegistrations = {};
 
 const loadDb = async () => {
-    // Force reload on every call to ensure data persistence
-    imageDb = null;
-    
+    if (imageDb) return imageDb; // use cache, don't reload from disk every call
+
     try {
         const data = await fs.readFile(DB_PATH, 'utf8');
         imageDb = JSON.parse(data);
@@ -151,10 +152,13 @@ const loadDb = async () => {
 };
 
 const saveDb = async () => {
+    const tmp = DB_PATH + '.tmp';
     try {
-        await fs.writeFile(DB_PATH, JSON.stringify(imageDb, null, 2));
+        await fs.writeFile(tmp, JSON.stringify(imageDb, null, 2));
+        await fs.rename(tmp, DB_PATH);
     } catch (error) {
         console.error('Error saving image rank db:', error);
+        try { await fs.unlink(tmp); } catch (_) {}
     }
 };
 
@@ -334,11 +338,16 @@ const getPeriodInfo = () => {
 // --- Registration Logic ---
 
 export const startImageRegistration = (remoteJid) => {
-    activeRegistrations[remoteJid] = true;
+    activeRegistrations[remoteJid] = { expiresAt: Date.now() + REGISTRATION_TTL_MS };
 };
 
 export const handleImageRegistrationStep = async (instance, remoteJid, message, messageId) => {
-    if (!activeRegistrations[remoteJid]) return false;
+    const entry = activeRegistrations[remoteJid];
+    if (!entry) return false;
+    if (entry.expiresAt < Date.now()) {
+        delete activeRegistrations[remoteJid];
+        return false;
+    }
 
     try {
         // Check if it's an image

@@ -1,20 +1,26 @@
-import { GoogleGenAI } from "@google/genai";
-import dotenv from 'dotenv';
+import { GoogleGenAI } from '@google/genai';
 import { sendReply } from '../services/evolutionApi.js';
 
-dotenv.config();
+let _ai = null;
 
-const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
+const getAI = () => {
+    if (!_ai) {
+        if (!process.env.GOOGLE_API_KEY) {
+            throw new Error('GOOGLE_API_KEY não está configurada.');
+        }
+        _ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
+    }
+    return _ai;
+};
 
 const chatCommand = async (message, instance) => {
     try {
-        // Pega o conteúdo da mensagem
-        const messageContent = message.message?.conversation || 
-                              message.message?.extendedTextMessage?.text || '';
+        const messageContent =
+            message.message?.conversation ||
+            message.message?.extendedTextMessage?.text ||
+            '';
 
-        // Pega a mensagem após o comando
-        const args = messageContent.split(' ');
-        const userMessage = args.slice(1).join(' ');
+        const userMessage = messageContent.split(' ').slice(1).join(' ').trim();
 
         if (!userMessage) {
             await sendReply(
@@ -26,19 +32,25 @@ const chatCommand = async (message, instance) => {
             return;
         }
 
-        // Faz a requisição para a API do Google Gemini
+        let ai;
+        try {
+            ai = getAI();
+        } catch {
+            await sendReply(
+                instance,
+                message.key.remoteJid,
+                '❌ O comando !chat não está configurado. Contate o administrador.',
+                message.key.id
+            );
+            return;
+        }
+
         const completion = await ai.models.generateContent({
-            model: "gemini-2.0-flash",
+            model: 'gemini-2.0-flash',
             contents: userMessage
         });
 
-        // Envia a resposta
-        await sendReply(
-            instance,
-            message.key.remoteJid,
-            completion.text,
-            message.key.id
-        );
+        await sendReply(instance, message.key.remoteJid, completion.text, message.key.id);
     } catch (error) {
         console.error('Erro ao processar mensagem:', error);
         await sendReply(

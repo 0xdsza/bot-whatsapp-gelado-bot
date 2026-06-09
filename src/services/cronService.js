@@ -1,22 +1,43 @@
 import { sendReply, sendMessage, sendSticker, downloadMedia } from './evolutionApi.js';
 
-// Stores users currently setting up a cron: { 'remoteJid': { minutes: 5 } }
+const SETUP_TTL_MS = 10 * 60 * 1000; // 10 minutes
+
+// { remoteJid: { minutes, expiresAt } }
 const activeCronSetups = {};
 
-/**
- * Initiates the cron setup process for a user/group.
- */
-export const startCronSetup = (remoteJid, minutes) => {
-    activeCronSetups[remoteJid] = { minutes };
+// Track all scheduled timers for graceful shutdown
+const scheduledTimers = new Set();
+
+const scheduleTimeout = (fn, ms) => {
+    const id = setTimeout(() => {
+        scheduledTimers.delete(id);
+        fn();
+    }, ms);
+    scheduledTimers.add(id);
+    return id;
 };
 
-/**
- * Checks if the user is setting up a cron job and processes the content.
- */
+export const cancelAllTimers = () => {
+    for (const id of scheduledTimers) {
+        clearTimeout(id);
+    }
+    scheduledTimers.clear();
+    console.log('[cronService] All scheduled timers cancelled.');
+};
+
+export const startCronSetup = (remoteJid, minutes) => {
+    activeCronSetups[remoteJid] = { minutes, expiresAt: Date.now() + SETUP_TTL_MS };
+};
+
 export const handleCronStep = async (instance, remoteJid, message, messageId) => {
     const setupData = activeCronSetups[remoteJid];
-    
-    if (!setupData) return false; // Not in setup mode
+
+    if (!setupData) return false;
+
+    if (setupData.expiresAt < Date.now()) {
+        delete activeCronSetups[remoteJid];
+        return false;
+    }
 
     try {
         const isSticker = message.message?.stickerMessage;
@@ -25,31 +46,23 @@ export const handleCronStep = async (instance, remoteJid, message, messageId) =>
         if (isSticker) {
             try {
                 const mediaData = await downloadMedia(instance, message);
-                if (!mediaData || !mediaData.base64) {
-                    throw new Error('Falha ao baixar sticker');
-                }
-                contentData = {
-                    type: 'sticker',
-                    content: mediaData.base64 
-                };
+                if (!mediaData?.base64) throw new Error('Falha ao baixar sticker');
+                contentData = { type: 'sticker', content: mediaData.base64 };
             } catch (err) {
                 console.error('Error downloading sticker for cron:', err);
                 await sendReply(instance, remoteJid, '❌ Erro ao processar o sticker. Tente novamente.', messageId);
-                return true; 
+                return true;
             }
         } else {
-            const textContent = message.message?.conversation || 
-                               message.message?.extendedTextMessage?.text || '';
-            
+            const textContent =
+                message.message?.conversation ||
+                message.message?.extendedTextMessage?.text ||
+                '';
             if (!textContent) {
                 await sendReply(instance, remoteJid, '❌ Conteúdo inválido. Envie texto ou um sticker.', messageId);
                 return true;
             }
-
-            contentData = {
-                type: 'text',
-                content: textContent
-            };
+            contentData = { type: 'text', content: textContent };
         }
 
         const { minutes } = setupData;
@@ -62,27 +75,23 @@ export const handleCronStep = async (instance, remoteJid, message, messageId) =>
             messageId
         );
 
-        // Schedule the message
-        setTimeout(async () => {
+        scheduleTimeout(async () => {
             try {
                 if (contentData.type === 'sticker') {
                     await sendSticker(instance, remoteJid, contentData.content);
                 } else {
-                    await sendMessage(instance, remoteJid, contentData.content); 
+                    await sendMessage(instance, remoteJid, contentData.content);
                 }
             } catch (error) {
                 console.error('Error executing cron job:', error);
             }
         }, msDelay);
 
-        // Clear state
         delete activeCronSetups[remoteJid];
-
-        return true; // Handled successfully
+        return true;
     } catch (error) {
         console.error('Error handling cron step:', error);
-        // Clean up on critical error so user isn't stuck
-        delete activeCronSetups[remoteJid]; 
+        delete activeCronSetups[remoteJid];
         return false;
     }
 };
