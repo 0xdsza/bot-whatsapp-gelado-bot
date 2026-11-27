@@ -32,7 +32,7 @@ const giftCommand = async (message, instance) => {
         const receiverNumber = mentions[0].replace('@lid', '').replace('@s.whatsapp.net', '');
         console.log('🎁 Giver:', giverNumber, 'Receiver:', receiverNumber);
         
-        const result = await giftToUser(giverNumber, receiverNumber);
+        const result = await giftToUser(giverNumber, receiverNumber, message.key.remoteJid);
         
         if (result) {
             await sendReply(instance, remoteJid, result, message.key.id);

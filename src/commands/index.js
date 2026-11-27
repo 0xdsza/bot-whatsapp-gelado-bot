@@ -1,3 +1,8 @@
+import {albumCommand,tradeCommand} from './album.js';
+import {reviewCommand,challengeCommand,seasonCommand} from './learning.js';
+import {enqueteCommand,lembreteCommand,aniversarioCommand,sorteioCommand,quizCommand} from './community.js';
+import { authorizeCommand } from '../services/permissions.js';
+import { groupAllows, recordEvent } from '../services/operationsService.js';
 import brasileiraoCommand from './brasileirao.js';
 import caraoucoroaCommand from './caraoucoroa.js';
 import chatCommand from './chat.js';
@@ -10,6 +15,7 @@ import pptCommand from './pedrapapeltesoura.js';
 import pingCommand from './ping.js';
 import rankValorantCommand from './rankValorant.js';
 import stickerCommand from './sticker.js';
+import soundStickerCommand from './soundSticker.js';
 import sulamericanaCommand from './sulamericana.js';
 import smurfdomucaCommand from './smurfdomuca.js';
 import tabelaBrasileiraoCommand from './tabelaBrasileirao.js';
@@ -41,7 +47,9 @@ import admCommand from './adm.js';
 import { getCustomCommand } from '../services/customCommandService.js';
 import { checkBan } from '../services/imageRankService.js';
 
-const commands = {
+export const commands = {
+    revisao:reviewCommand,desafio:challengeCommand,temporada:seasonCommand,album:albumCommand,trocar:tradeCommand,
+    enquete:enqueteCommand,lembrete:lembreteCommand,aniversario:aniversarioCommand,sorteio:sorteioCommand,quiz:quizCommand,
     'ajuda': helpCommand,
     'help': helpCommand,
     'ping': pingCommand,
@@ -49,6 +57,7 @@ const commands = {
     'everyone': everyoneCommand,
     'rank': rankValorantCommand,
     'sticker': stickerCommand,
+    'stickersom': soundStickerCommand,
     'dado': dadoCommand,
     'caraoucoroa': caraoucoroaCommand,
     'ppt': pptCommand,
@@ -70,6 +79,7 @@ const commands = {
     'imgrank': imageRankCommand,
     'dice': diceResetCommand,
     'profile': profileCommand,
+    'perfil': profileCommand,
     'me': profileCommand,
     'clear': clearCommand,
     'roulette': rouletteCommand,
@@ -94,12 +104,18 @@ const handleCommand = async (message, command, instance) => {
     const parts = normalizedCommand ? normalizedCommand.split(/\s+/) : [];
     const commandName = parts[0];
     const args = parts.slice(1);
-    const commandHandler = commands[commandName];
+    const commandHandler = Object.hasOwn(commands,commandName) ? commands[commandName] : null;
 
     if (!commandName) {
         return;
     }
 
+    if (!(await groupAllows(message.key.remoteJid, commandName))) return;
+    if (!(await authorizeCommand(commandName, message, instance))) {
+        const { sendReply } = await import('../services/evolutionApi.js');
+        await sendReply(instance, message.key.remoteJid, '🔒 Este comando exige permissão de administrador. Ban, reset e criação de comandos são exclusivos do dono do bot.', message.key.id);
+        return;
+    }
     // Check if user is banned (except for ban command itself)
     if (commandName !== 'ban') {
         const userNumber = message.key.participant?.replace('@lid', '').replace('@s.whatsapp.net', '') || 
@@ -132,7 +148,8 @@ const handleCommand = async (message, command, instance) => {
         try {
             await commandHandler(message, instance, args);
         } catch (error) {
-            console.error('Erro ao processar comando:', error);
+            console.error('Erro ao processar comando:', error.message);
+            await recordEvent('error', `Falha no comando !${commandName}.`);
             const { sendReply } = await import('../services/evolutionApi.js');
             await sendReply(
                 instance,
@@ -155,7 +172,7 @@ const handleCommand = async (message, command, instance) => {
                 await sendReply(instance, message.key.remoteJid, customData, message.key.id);
             } else if (customData.type === 'sticker') {
                 // Sticker
-                await sendSticker(instance, message.key.remoteJid, customData.content);
+                await sendSticker(instance, message.key.remoteJid, customData.content, customData.audio ? {audio:customData.audio} : {});
             } else {
                 // Texto (objeto novo)
                 await sendReply(instance, message.key.remoteJid, customData.content, message.key.id);

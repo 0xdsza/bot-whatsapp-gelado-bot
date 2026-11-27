@@ -1,2 +1,16 @@
 node_modules/
 dist/
+
+.env
+*.log
+whatsapp-qrcode.png
+
+src/data/operations.json
+src/data/schedules.json
+src/data/media-cache.json
+src/data/customCommands.json
+src/data/backups/
+
+src/data/community.json
+
+src/data/activity.json

@@ -5,7 +5,7 @@ const caixaCommand = async (message, instance) => {
     try {
         const userNumber = message.key.participant?.replace('@lid', '').replace('@s.whatsapp.net', '') ||
             message.key.remoteJid?.replace('@s.whatsapp.net', '');
-        const result = await playLuckyBox(userNumber);
+        const result = await playLuckyBox(userNumber, message.key.remoteJid);
         await sendReply(instance, message.key.remoteJid, result, message.key.id);
     } catch (error) {
         console.error('Error in caixa command:', error);

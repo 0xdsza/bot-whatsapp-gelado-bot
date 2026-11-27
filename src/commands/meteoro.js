@@ -5,7 +5,7 @@ const meteoroCommand = async (message, instance) => {
     try {
         const userNumber = message.key.participant?.replace('@lid', '').replace('@s.whatsapp.net', '') ||
             message.key.remoteJid?.replace('@s.whatsapp.net', '');
-        const result = await playMeteorStorm(userNumber);
+        const result = await playMeteorStorm(userNumber, message.key.remoteJid);
         await sendReply(instance, message.key.remoteJid, result, message.key.id);
     } catch (error) {
         console.error('Error in meteoro command:', error);

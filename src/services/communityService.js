@@ -1,0 +1,126 @@
+import {quizFilter,selectLearningQuestion,buildQuestion,recordQuizAttempt,awardQuizPoints,explanationText,runLearningTimers} from './learningService.js';
+import { randomInt, randomUUID } from 'node:crypto';
+import { jsonStore, serialWork } from './storage.js';
+import { actorId, groupAllows, recordEvent } from './operationsService.js';
+import { sendMessage } from './evolutionApi.js';
+import { quizQuestions } from '../content/quizQuestions.js';
+import {communityStore as store,groupState,InputError,displayName,messageActor} from './communityStore.js';
+export {InputError,displayName,messageActor} from './communityStore.js';
+export function messageMentions(message){return [...new Set(message.contextInfo?.mentionedJid||message.message?.extendedTextMessage?.contextInfo?.mentionedJid||[])].filter(jid=>typeof jid==='string'&&/^[0-9:]+@(s\.whatsapp\.net|lid)$/.test(jid));}
+export function parsePoll(text){
+    const values=text.split('|').map(s=>s.trim());const name=values.shift();
+    if(!name||name.length>255||values.length<2||values.length>10||values.some(v=>!v||v.length>100))throw new InputError('Uso: !enquete Pergunta | Opção 1 | Opção 2\nUse de 2 a 10 opções, com até 100 caracteres cada.');
+    if(new Set(values.map(v=>v.toLocaleLowerCase('pt-BR'))).size!==values.length)throw new InputError('As opções da enquete precisam ser diferentes.');
+    return {name,values};
+}
+export function parseDuration(value){
+    const match=/^(\d+)(m|h|d)$/i.exec(value||'');
+    if(!match)throw new InputError('Use uma duração como 30m, 2h ou 1d. Exemplo: !lembrete 30m beber água');
+    const duration=Number(match[1])*{m:60000,h:3600000,d:86400000}[match[2].toLowerCase()];
+    if(!Number.isSafeInteger(duration)||duration<60000||duration>365*86400000)throw new InputError('A duração deve ficar entre 1 minuto e 365 dias.');
+    return duration;
+}
+export function validateBirthday(value){
+    const m=/^(\d{2})\/(\d{2})$/.exec(value||'');if(!m)throw new InputError('Use dia/mês: !aniversario cadastrar 15/08');
+    const day=Number(m[1]),month=Number(m[2]);const date=new Date(Date.UTC(2000,month-1,day));
+    if(date.getUTCMonth()!==month-1||date.getUTCDate()!==day)throw new InputError('Essa data não existe. Use DD/MM, por exemplo 15/08.');
+    return {day,month};
+}
+export function brazilDate(now=Date.now()){
+    const parts=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',hourCycle:'h23'}).formatToParts(new Date(now)).filter(p=>p.type!=='literal').map(p=>[p.type,Number(p.value)]));
+    return {year:parts.year,month:parts.month,day:parts.day,hour:parts.hour};
+}
+const leap=year=>year%4===0&&(year%100!==0||year%400===0);
+export function birthdayMatches(birthday,date){const day=birthday.month===2&&birthday.day===29&&!leap(date.year)?28:birthday.day;return birthday.month===date.month&&day===date.day;}
+export async function setBirthday(message,value){
+    const birthday=validateBirthday(value);const actor=messageActor(message);
+    const jid=message.key.participant||(message.key.fromMe&&process.env.BOT_NUMBER?`${process.env.BOT_NUMBER}@s.whatsapp.net`:null);
+    if(!jid)throw new InputError('Não consegui identificar seu contato para cadastrar o aniversário.');
+    await store.update(s=>{const g=groupState(s,message.key.remoteJid);g.birthdays[actor]={...birthday,name:displayName(message),jid,updatedAt:Date.now()};});
+}
+export async function removeBirthday(message){return store.update(s=>delete groupState(s,message.key.remoteJid).birthdays[messageActor(message)]);}
+export async function listBirthdays(group,now=Date.now()){
+    const date=brazilDate(now);const g=(await store.read()).groups[group];
+    const next=b=>{let y=date.year;let d=b.day===29&&b.month===2&&!leap(y)?28:b.day;if(b.month<date.month||(b.month===date.month&&d<date.day))y++;d=b.day===29&&b.month===2&&!leap(y)?28:b.day;return Date.UTC(y,b.month-1,d);};
+    return Object.values(g?.birthdays||{}).sort((a,b)=>next(a)-next(b));
+}
+export function drawWinner(mentions,choose=randomInt){if(mentions.length<2)throw new InputError('Mencione pelo menos duas pessoas: !sorteio @pessoa1 @pessoa2');if(mentions.length>100)throw new InputError('O sorteio aceita até 100 participantes.');return mentions[choose(mentions.length)];}
+export function selectQuizQuestion(recent = [], lastCategory, pick = randomInt) {
+    const unseen = quizQuestions.filter(q => !recent.includes(q.id));
+    const pool = unseen.length ? unseen : quizQuestions;
+    const categories = [...new Set(pool.map(q => q.category))];
+    const others = categories.filter(category => category !== lastCategory);
+    const categoryPool = others.length ? others : categories;
+    const category = categoryPool[pick(categoryPool.length)];
+    const choices = pool.filter(q => q.category === category);
+    return choices[pick(choices.length)];
+}
+export function formatQuestion(round,now=Date.now()){
+    return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${round.difficulty || 'Difícil'}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +10 pontos.\n!quiz ranking mostra a classificação deste grupo.`;
+}
+export async function startQuiz(message,now=Date.now(),options){
+    return store.update(s=>{
+        const g=groupState(s,message.key.remoteJid);
+        if(g.round?.status==='open'&&g.round.expiresAt>now)return {round:g.round,existing:true};
+        const previous=g.quizFilter||{};
+        const filter=options?quizFilter({theme:options.theme===undefined?previous.category:options.theme||undefined,difficulty:options.difficulty===undefined?previous.difficulty:options.difficulty||undefined}):previous;
+        const question=selectLearningQuestion(g.recent,g.round?.category,filter);
+        if(g.recent.includes(question.id))g.recent=g.recent.filter(id=>!quizQuestions.some(q=>q.id===id&&(!filter.category||q.category===filter.category)&&(!filter.difficulty||q.difficulty===filter.difficulty)));
+        g.quizFilter=filter;
+        g.round={...buildQuestion(question,now),createdBy:messageActor(message)};
+        g.recent=[...g.recent,question.id].slice(-quizQuestions.length);
+        return {round:g.round,existing:false};
+    });
+}
+export async function answerQuiz(message,letter,now=Date.now()){
+    const answer=String(letter).toUpperCase();if(!/^[ABCD]$/.test(answer))throw new InputError('Responda com !quiz A, B, C ou D.');
+    return store.update(s=>{
+        const g=groupState(s,message.key.remoteJid);const round=g.round;const actor=messageActor(message);
+        if(!round||round.status!=='open')throw new InputError('Não há pergunta aberta. Envie !quiz para começar.');
+        if(round.expiresAt<=now)throw new InputError('O tempo dessa pergunta acabou. Envie !quiz para iniciar outra.');
+        if(Object.hasOwn(round.attempts,actor))throw new InputError('Você já respondeu esta pergunta. Aguarde a próxima rodada.');
+        round.attempts[actor]=answer;
+        const correct='ABCD'.indexOf(answer)===round.answer;
+        recordQuizAttempt(g,actor,displayName(message),round,correct,now);
+        if(!correct)return {correct:false};
+        round.status='answered';round.winner=actor;
+        const score=awardQuizPoints(g,actor,displayName(message),now);
+        return {correct:true,name:score.name,points:score.points,answer:round.options[round.answer],explanation:explanationText(round)};
+    });
+}
+export async function quizRanking(group){return Object.values((await store.read()).groups[group]?.scores||{}).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);}
+export async function stopQuiz(group){return store.update(s=>{const r=groupState(s,group).round;if(!r||r.status!=='open')throw new InputError('Não há rodada aberta.');r.status='cancelled';});}
+export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
+    const snapshot=await store.read();const date=brazilDate(now);const instance=process.env.EVOLUTION_INSTANCE||'general';
+    for(const [group,existing]of Object.entries(snapshot.groups)){
+        if(existing.round?.status==='open'&&existing.round.expiresAt<=now&&await groupAllows(group,'quiz')){
+            const expired=await store.update(s=>{const r=groupState(s,group).round;if(!r||r.status!=='open'||r.expiresAt>now)return null;r.status='expired';return r;});
+            if(expired)try{await send(instance,group,`⏰ Tempo do quiz encerrado!\nResposta: ${'ABCD'[expired.answer]}) ${expired.options[expired.answer]}\n💡 ${explanationText(expired)}\nEnvie !quiz para outra pergunta.`);}catch(error){await recordEvent('error','Falha ao anunciar encerramento do quiz.');}
+        }
+        if(date.hour<9||!(await groupAllows(group,'aniversario')))continue;
+        for(const [actor,birthday]of Object.entries(existing.birthdays||{})){
+            if(!birthdayMatches(birthday,date))continue;
+            const key=`${date.year}:${actor}`;
+            if(existing.birthdayDelivery?.[key])continue;
+            const claimed=await store.update(s=>{const g=groupState(s,group);if(g.birthdayDelivery[key])return false;g.birthdayDelivery[key]={state:'sending',at:now};return true;});
+            if(!claimed)continue;
+            try{
+                const tag=birthday.jid.split('@')[0].split(':')[0];
+                await send(instance,group,`🎂 Hoje é aniversário de ${birthday.name}!\nParabéns, @${tag}! 🎉 Que seu dia seja especial!`,[birthday.jid]);
+                await store.update(s=>{groupState(s,group).birthdayDelivery[key]={state:'sent',at:now};});
+            }catch(error){await store.update(s=>{groupState(s,group).birthdayDelivery[key]={state:'uncertain',at:now};});await recordEvent('error','Falha no aviso de aniversário; entrega exige revisão.');}
+        }
+    }
+    await runLearningTimers({now,send,instance});
+}
+
+export async function recoverCommunityTimers(){
+    const count=await store.update(s=>{let count=0;for(const group of Object.values(s.groups))for(const delivery of Object.values(group.birthdayDelivery||{}))if(delivery.state==='sending'){delivery.state='uncertain';count++;}return count;});
+    if(count)await recordEvent('error',`${count} aviso(s) de aniversário estavam em envio no reinício. Confira a entrega antes de reenviar.`);
+    return count;
+}
+export function startCommunityTimers(){
+    const fail=error=>console.error('Temporizadores dos grupos:',error);
+    serialWork(async()=>{await recoverCommunityTimers();await runCommunityTimers();}).catch(fail);
+    const timer=setInterval(()=>serialWork(()=>runCommunityTimers()).catch(fail),5000);timer.unref();return timer;
+}

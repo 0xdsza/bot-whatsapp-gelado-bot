@@ -62,3 +62,176 @@ Renomeie `.env.example` para `.env` e preencha com suas credenciais.
 - Evolution API
 - Google Gemini AI
 - Axios
+
+## Integração CriarDash
+
+A instância é fixa: `general`. Configure as credenciais no `.env` local.
+Textos são publicados em `whatsapp_notifications`; documentos em `whatsapp_pdf`,
+com o objeto `evolution` e `prioridade`. Imagens usam diretamente
+`/v1/message/sendMedia/general` com `mediatype: image`, para aparecerem como foto no WhatsApp.
+A confirmação RabbitMQ significa entrada na fila; a entrega depende do consumidor.
+As filas precisam existir. Respostas pela fila são textos simples, sem citação.
+
+```bash
+node scripts/whatsapp.js status
+node scripts/whatsapp.js queues
+# Somente se a instância ainda não existir:
+node scripts/whatsapp.js create
+# Para parear, se não estiver conectada:
+node scripts/whatsapp.js connect
+npm start
+```
+
+O comando connect salva `whatsapp-qrcode.png`. Apenas o estado `open` significa conectado.
+Configure o recebimento de mensagens da instância para a URL pública deste bot,
+`https://SEU-ENDERECO/webhook` (servidor local na porta 9105).
+Webhooks identificados com outra instância são ignorados.
+
+Figurinhas, menções e consultas de grupo/mídia continuam usando os endpoints
+Evolution originais (`/message`, `/group`, `/chat`); esses recursos dependem de
+compatibilidade do gateway e não fazem parte do contrato das filas fornecido.
+APIs de IA e futebol exigem suas próprias chaves no `.env`.
+
+## VPS
+
+Instalação em `/opt/bot-whatsapp-gelado` na VPS `5.252.54.231`.
+Container: `bot-whatsapp-gelado`, porta `9105`, reinício automático.
+Dados persistentes: `/opt/bot-whatsapp-gelado/src/data`.
+O webhook exige o header `x-webhook-secret` igual ao `WEBHOOK_SECRET` do `.env`.
+Logs: `docker logs --tail 100 bot-whatsapp-gelado`.
+
+Webhook publicado sem domínio: `https://5.252.54.231:9445/webhook`.
+Certificado Let's Encrypt para IP, com renovação verificada a cada seis horas
+por `/etc/cron.d/whatsapp-bot-ip-cert`. Configuração Nginx e script de renovação
+estão em `deploy/`. ACME usa a porta 80; HTTPS do bot usa 9445.
+
+## Esportes sem chave paga
+
+`!brasileirao`, `!libertadores` e `!sulamericana` consultam os placares públicos
+ESPN: priorizam jogos ao vivo, depois os de hoje, e buscam os próximos sete dias
+quando não há partida hoje. Horários em Brasília. Jogos agendados não exibem
+placar fictício. `!tabelabrasileirao` mostra pontos, jogos, vitórias e saldo;
+`!tabelalibertadores` mostra a fase de grupos, identificada por temporada.
+`!vctamericas` consulta eventos atuais/próximos e classificatórias no VLR.gg.
+`!vlr` foi preservado. `!rank` continua na integração individual preexistente.
+Não é necessário `API_FUTEBOL_KEY` para esses comandos.
+Cache: placares por 30 segundos, tabelas e eventos por cinco minutos.
+Fontes públicas sem garantia de disponibilidade: em falhas o bot avisa para
+consultar novamente, sem inventar resultados. Testes: `node --test test/sports.test.js`.
+
+## Administração e proteção
+
+Painel: `https://5.252.54.231:43867/admin/`. Senha fixa definida em `src/config.js`,
+conforme configuração do dono; sessão de oito horas em cookie HttpOnly, Secure em produção e SameSite.
+O painel permite sincronizar os grupos, pausar cada grupo, escolher seus comandos,
+configurar intervalo por pessoa e comando (padrão 5 s) e teto por grupo (20/min),
+criar/cancelar agendamentos e consultar erros e cópias de segurança.
+Desative “Ativar automaticamente grupos novos” para aprovar novos grupos manualmente.
+Grupos já existentes mantêm suas opções.
+
+O dono é a própria conta conectada (`fromMe`) e os IDs de `BOT_OWNER_IDS`.
+`!make`, `!ban` e `!clear` são exclusivos do dono; o reset exige `!clear confirmar`.
+`!everyone` e `!cron` exigem dono ou administrador real do grupo.
+`!adm` concede apenas título de jogo: nunca concede esses poderes.
+Os bans, comandos personalizados e limites dos jogos continuam globais, como no projeto original.
+
+Mensagens repetidas são ignoradas pelo ID, guardado por 24 horas (até 10 mil IDs).
+Configurações em etapas duram dez minutos, ficam vinculadas à pessoa/grupo e podem
+ser abandonadas com `!cancelar`. Agendamentos concluídos são persistentes em
+`schedules.json`, retomam após reiniciar e tentam novamente até três vezes em falhas.
+Um envio interrompido por reinício fica como “Confirmar entrega”, para evitar
+repetição automática. A confirmação de texto é publicação na fila, não recibo do WhatsApp.
+Grupos pausados ou com `cron` desativado suspendem os agendamentos até reativação.
+
+Figurinhas usam mídia recebida pelo webhook (base64 habilitado): fotos são convertidas
+para WebP; vídeos usam FFmpeg, até seis segundos, entrada máxima de 12 MB.
+Mídia recente pode ser citada por até 24h, com cache limitado a 30 mídias / 60 MB;
+para mídia antiga, reenvie com `!sticker` na legenda.
+
+Monitoramento a cada minuto: conexão da instância e consumidores de ambas as filas.
+Ative os avisos do navegador na aba Monitoramento; eles funcionam com o painel aberto.
+Não há envio de alertas externos sem configurar um canal independente do WhatsApp.
+Erros aparecem no painel, sem credenciais. O comando de IA avisa quando não há chave configurada.
+
+Backup automático na inicialização e a cada dia (verificação a cada hora), com até
+30 arquivos em `src/data/backups/`. O painel permite criar e baixar cópias.
+Os backups incluem dados, configurações e mídias do bot; o `.env` fica fora e precisa
+ser guardado separadamente. Baixe cópias para outro computador para proteção contra
+perda da VPS. Restauração administrativa:
+
+```bash
+/opt/bot-whatsapp-gelado/restore-backup.sh backup-AAAA-MM-DD....json.gz
+```
+
+O script para o bot, valida o arquivo, cria um backup prévio, restaura os JSONs
+e reinicia. Agendamentos pendentes restaurados exigem revisão para evitar reenvio.
+Testes isolados: `npm test` (transportes simulados nos testes de comandos, sem mensagens reais).
+
+O painel usa exclusivamente a porta HTTPS 43867, com senha fixa no backend.
+`/admin` não é servido na porta 9445 do webhook, e a porta interna 9105 é
+publicada apenas em loopback na VPS.
+
+### Figurinhas com som
+
+O WhatsMiau em `84.247.142.27` foi ampliado com o campo opcional `audio` no
+`/v1/message/sendSticker/:instance`, usando o suporte nativo do fork Whatsmeow
+v1.3.7 já instalado. O patch e os detalhes estão em `integrations/whatsmiau/`.
+Envie um vídeo com áudio (até 12 MB) com `!stickersom` na legenda, ou responda
+um vídeo recente com `!stickersom`. `!sticker som` é um atalho equivalente.
+O bot usa até seis segundos, gera WebP 512x512 até 500 KiB e áudio Ogg/Opus
+sincronizado. A API envia uma única figurinha, com áudio embutido no campo 26.
+O celular que recebe precisa ter uma versão do WhatsApp com suporte ao recurso.
+Para figurinhas sem áudio, use `!sticker` normalmente.
+
+## Novos comandos de grupo
+
+- `!enquete Pergunta | Opção 1 | Opção 2`: votação nativa de escolha única; de 2 a 10 opções diferentes.
+- `!lembrete 30m mensagem`: lembrete direto; aceita m, h ou d (1 minuto a 365 dias), até dez pendentes por pessoa/grupo. `!lembrete listar` e `!lembrete cancelar ID` gerenciam os próprios lembretes. O dono pode cancelar qualquer lembrete do grupo pelo ID ou pelo painel.
+- `!aniversario cadastrar DD/MM`: registra a própria data naquele grupo; `!aniversario lista` e `!aniversario remover`. Parabéns às 9h de Brasília, uma vez por pessoa/ano; se o bot voltar após as 9h, ainda verifica os aniversários do dia. Em anos sem 29/02, comemora em 28/02. Avisos respeitam os grupos e comandos habilitados.
+- `!sorteio @pessoa1 @pessoa2`: sorteio com aleatoriedade criptográfica entre os mencionados, sem duplicatas.
+- `!quiz`: pergunta por 60 segundos; `!quiz A` (A/B/C/D) responde. Uma tentativa por pessoa; o primeiro acerto encerra a rodada e ganha 10 pontos. `!quiz ranking` mostra o top 10 exclusivo daquele grupo; `!quiz parar` exige administrador real ou dono. Banco local de 30 perguntas, sem API paga.
+
+Lembretes usam a fila persistente de agendamentos e obedecem à permissão de
+`lembrete`, independentemente de `cron`. Aniversários e pontuação ficam em
+`community.json`, incluído nos backups. A confirmação de envio via fila continua
+sendo publicação, não recibo do telefone. Em entregas de aniversário interrompidas
+ou incertas, o monitoramento registra o problema, sem repetição automática.
+As operações de consulta/resposta dos novos comandos usam intervalos próprios:
+abrir o quiz não bloqueia a primeira resposta nem a consulta ao ranking.
+
+## !make com figurinha e áudio
+
+Use `!make morf`, depois envie a figurinha. Texto e figurinhas estáticas, animadas
+e com som são aceitos. Para reutilizar uma figurinha recente do bot, também é
+possível responder a ela com `!make morf`. O som é salvo junto à imagem, não como
+mensagem separada. Refazer um comando atualiza seu conteúdo; nomes de comandos
+nativos ficam reservados. Comandos existentes em texto continuam compatíveis.
+
+### Meu perfil
+
+Use `!me` (ou `!profile`) para consultar seu saldo diário de `!random`, reações, disponibilidade de jogos e presentes e tempo até a renovação às 00h de Brasília. Cada grupo tem suas próprias cartas, votos, ranking e saldos: 5 `!random` e 3 reações por usuário/dia. Jogos, presentes e apostas afetam apenas o grupo atual. Os prêmios continuam podendo recuperar usos consumidos até esses limites. Na migração, cartas e pontuação histórica permanecem apenas no grupo de cadastro; o estado global antigo fica preservado em `imageRank.json` no campo `legacy`, e os consumos e mensagens de votação antigos não são reutilizados. Use um novo `!random` para receber uma carta votável.
+
+### Identificação nos duelos e quiz variado
+
+Os quatro duelos (`!duel`, `!parimpar`, `!dueldado` e `!jokenpo`) conferem a correspondência entre telefone e LID nos participantes fornecidos pelo WhatsMiau. O aceite usa o mesmo saldo do telefone e também reconhece desafios antigos salvos com LID. Um terceiro continua sem poder aceitar. Se a consulta de participantes falhar, o desafio é preservado para tentar novamente.
+
+O `!quiz` usa 128 perguntas em 13 temas, com dificuldade maior, alternativas embaralhadas, 60 segundos e 10 pontos para o primeiro acerto. Alterna temas sempre que possível e só reinicia a lista de perguntas depois de esgotar o banco, mantendo o histórico por grupo entre reinícios. Os rankings existentes são preservados.
+
+Referências consultadas para parte das perguntas factuais: [unidades SI do BIPM](https://www.bipm.org/en/measurement-units/si-base-units), [Vênus na NASA](https://science.nasa.gov/venus/venus-facts/), [Netuno na NASA](https://science.nasa.gov/neptune/neptune-facts/), [Revolta dos Malês na Câmara dos Deputados](https://www2.camara.leg.br/a-camara/programas-institucionais/experiencias-presenciais/parlamentojovem/noticias_para_voce/pjb-na-historia-a-revolta-dos-males) e [Guernica no Museo Reina Sofía](https://www.museoreinasofia.es/colecciones/obra/guernica/?id=322).
+
+O quiz inclui Introdução ao cálculo (limites, limites laterais, continuidade, derivadas e integrais básicas) e Introdução à programação (exemplos em JavaScript, condicionais, laços, funções, recursão e arrays). As novas perguntas indicam dificuldade intermediária ou difícil.
+
+Arquitetura e Organização de Computadores também participa da rotação: CPU, registradores, ULA, memória, cache, localidade, pipeline, dependências, DMA, MMU, endianness e cálculos de endereçamento, CPI e clock.
+
+### Estudo, temporadas, desafios e álbum
+
+- `!quiz temas` lista os temas. `!quiz tema calculo`, `!quiz tema programacao dificil`, `!quiz dificuldade intermediario` e `!quiz aleatorio` selecionam as próximas rodadas do grupo. O filtro fica salvo entre reinícios; uma rodada aberta precisa terminar antes da troca. Nem todo tema tem perguntas nos dois níveis.
+- Cada uma das 128 perguntas tem uma explicação, mostrada após o acerto ou ao expirar. Um erro ainda não revela a resposta durante a rodada.
+- `!revisao` abre uma questão errada sua, naquele grupo, por até cinco minutos. Responda com `!revisao A` (B/C/D). O treino explica qualquer resposta, retira a questão da revisão quando você acerta e não dá pontos. Os erros antigos anteriores à atualização não são inferidos.
+- `!desafio @pessoa` convida para cinco perguntas. O destinatário aceita com `!desafio aceitar` em até cinco minutos. Só os dois participantes podem usar `!desafio A` (B/C/D), uma vez por pergunta. A resposta e explicação só aparecem depois de ambos responderem ou após 60 segundos. Cada acerto dá 10 pontos para o quiz e temporada; o placar do confronto vale um ponto por acerto. Há empate quando necessário. `!desafio status` recupera a pergunta/placar; `!desafio cancelar` está disponível aos participantes ou dono. O estado persiste e os temporizadores respeitam os grupos e comandos pausados.
+- `!temporada` mostra o ranking do mês de Brasília. `!temporada AAAA-MM` consulta outro mês e `!temporada historico` mostra os medalhistas. Ao virar o mês, os três primeiros ganham medalhas históricas no perfil. Não há reset do ranking geral; a temporada começa a contabilizar novos acertos a partir desta atualização, sem redistribuir pontos antigos.
+- `!me`, `!perfil` e `!profile` mostram saldo, coleção, vitórias dos duelos, pontuação do quiz, posição geral no grupo, precisão/temas, desafios, revisão pendente e medalhas. Estatísticas novas começam com a atualização; pontuações anteriores ficam preservadas.
+- Cada `!random` entregue passa a adicionar um exemplar da carta ao seu `!album`. A raridade (Comum, Rara, Épica, Lendária) é fixa por ID da carta; o sorteio continua uniforme entre as imagens do grupo e não promete probabilidades de raridade. Cartas anteriores continuam no baralho, sem inventar posse retroativa. `!album 2` pagina, `!album ver ID` mostra um exemplar seu, `!trocar @pessoa SEU_ID ID_DELA` oferece uma carta de cada lado. IDs vêm do álbum de cada participante. `!trocar aceitar ID` valida e transfere os dois exemplares na mesma gravação, só para o destinatário; `!trocar cancelar ID` cancela. Propostas duram dez minutos e não reservam cartas; se faltar uma carta no aceite, nada é transferido. Não há trocas entre grupos nem gasto de saldo na troca.
+- No painel, **Atividade e quiz** filtra por grupo, mostra os comandos mais usados e uso diário por 31 dias, precisão por tema e latências. “Processamento” mede até o encaminhamento da resposta, não a entrega no celular. “Chegada” usa o timestamp do WhatsApp até a recepção no bot, e “Espera” mede a fila local. P95 usa até 300 amostras recentes. Não se guardam textos dos comandos nem contatos na telemetria.
+
+Os dados continuam em `community.json` e `imageRank.json`; a telemetria usa `activity.json`, incluído no backup normal. Faça backup desses arquivos juntos. As permissões dos comandos novos podem ser configuradas por grupo no painel.

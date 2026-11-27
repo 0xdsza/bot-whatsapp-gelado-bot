@@ -1,0 +1,160 @@
+import {randomInt,randomUUID} from 'node:crypto';
+import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
+import {quizQuestions} from '../content/quizQuestions.js';
+import {quizExplanations} from '../content/quizExplanations.js';
+import {resolveDuelNumbers,whatsappNumber} from './duelIdentityService.js';
+import {groupAllows,recordEvent} from './operationsService.js';
+const normalize=value=>String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
+const aliases={calculo:'Introdução ao cálculo',programacao:'Introdução à programação',arquitetura:'Arquitetura e Organização de Computadores',organizacao:'Arquitetura e Organização de Computadores',aoc:'Arquitetura e Organização de Computadores',matematica:'Matemática',logica:'Lógica',fisica:'Física',quimica:'Química',biologia:'Biologia',geografia:'Geografia',historia:'História',cultura:'Cultura',tecnologia:'Tecnologia',astronomia:'Astronomia'};
+export const quizThemes=()=>Object.entries(aliases).filter(([key])=>!['organizacao','aoc'].includes(key));
+export function quizFilter({theme,difficulty}={}){
+    const category=theme?aliases[normalize(theme)]||quizQuestions.find(q=>normalize(q.category)===normalize(theme))?.category:undefined;
+    if(theme&&!category)throw new InputError('Tema desconhecido. Use !quiz temas para consultar.');
+    const levels={medio:'Intermediário',media:'Intermediário',intermediario:'Intermediário',intermediaria:'Intermediário',dificil:'Difícil',todos:undefined};
+    const level=normalize(difficulty);
+    if(difficulty&&!Object.hasOwn(levels,level))throw new InputError('Dificuldade: intermediario, dificil ou todos.');
+    const filter={category,difficulty:levels[level]};
+    if(!questionPool(filter).length)throw new InputError('Não há questões nessa combinação de tema e dificuldade. Use !quiz temas.');
+    return filter;
+}
+const questionPool=filter=>quizQuestions.filter(q=>(!filter?.category||q.category===filter.category)&&(!filter?.difficulty||q.difficulty===filter.difficulty));
+export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[]){
+    const all=questionPool(filter).filter(q=>!excluded.includes(q.id));if(!all.length)throw new InputError('Não há perguntas para esse filtro.');
+    const unseen=all.filter(q=>!recent.includes(q.id));const pool=unseen.length?unseen:all;
+    const categories=[...new Set(pool.map(q=>q.category))];const other=categories.filter(c=>c!==lastCategory);const topics=other.length?other:categories;
+    const category=topics[pick(topics.length)],options=pool.filter(q=>q.category===category);
+    return options[pick(options.length)];
+}
+export function buildQuestion(question,now=Date.now(),duration=60000){
+    const choices=question.options.map((text,index)=>({text,correct:index===question.answer}));
+    for(let i=choices.length-1;i>0;i--){const j=randomInt(i+1);[choices[i],choices[j]]=[choices[j],choices[i]];}
+    return {id:randomUUID(),questionId:question.id,category:question.category,difficulty:question.difficulty,text:question.text,explanation:quizExplanations[question.id],options:choices.map(c=>c.text),answer:choices.findIndex(c=>c.correct),attempts:{},expiresAt:now+duration,status:'open'};
+}
+export const explanationText=round=>round.explanation||quizExplanations[round.questionId]||'Esta rodada foi criada antes das explicações. As próximas perguntas já incluem a resolução.';
+export const monthKey=(now=Date.now())=>new Date(now-3*3600000).toISOString().slice(0,7);
+const sorted=scores=>Object.entries(scores||{}).map(([actor,score])=>({actor,...score})).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)||a.actor.localeCompare(b.actor));
+export function closeSeasons(g,now=Date.now()){
+    const current=monthKey(now);
+    for(const [key,season]of Object.entries(g.seasons))if(key<current&&!season.closedAt){season.closedAt=now;season.winners=sorted(season.scores).slice(0,3).map((s,i)=>({actor:s.actor,name:s.name,points:s.points,medal:['🥇','🥈','🥉'][i]}));}
+}
+export function recordQuizAttempt(g,actor,name,round,correct,now=Date.now()){
+    const stats=g.stats[actor] ||= {name,attempts:0,correct:0,byTheme:{},since:now,challengeWins:0,challengePlayed:0};
+    stats.name=name;stats.attempts++;stats.correct+=Number(correct);stats.byTheme ||= {};
+    const theme=stats.byTheme[round.category||'Geral'] ||= {attempts:0,correct:0};theme.attempts++;theme.correct+=Number(correct);
+    const review=g.reviews[actor] ||= {wrongIds:[],recent:[],round:null};
+    if(!correct&&!review.wrongIds.includes(round.questionId))review.wrongIds.push(round.questionId);
+    if(correct)review.wrongIds=review.wrongIds.filter(id=>id!==round.questionId);
+}
+export function awardQuizPoints(g,actor,name,now=Date.now()){
+    closeSeasons(g,now);
+    const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points+=10;score.wins++;
+    const season=g.seasons[monthKey(now)] ||= {scores:{},startedAt:now};
+    const monthly=season.scores[actor] ||= {name,points:0,wins:0};monthly.name=name;monthly.points+=10;monthly.wins++;
+    return score;
+}
+export async function seasonRanking(group,month=monthKey(),now=Date.now()){
+    if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new InputError('Use o mês no formato AAAA-MM.');
+    return store.update(s=>{const g=groupState(s,group);closeSeasons(g,now);return {month,scores:sorted(g.seasons[month]?.scores).slice(0,10),winners:g.seasons[month]?.winners||[]};});
+}
+export async function seasonHistory(group,now=Date.now()){
+    return store.update(s=>{const g=groupState(s,group);closeSeasons(g,now);return Object.entries(g.seasons).filter(([,v])=>v.closedAt).sort(([a],[b])=>b.localeCompare(a)).slice(0,12).map(([month,v])=>({month,winners:v.winners}));});
+}
+export async function learningProfile(message,now=Date.now()){
+    return store.update(s=>{const g=groupState(s,message.key.remoteJid);closeSeasons(g,now);const actor=messageActor(message);const stats=g.stats[actor];const ranking=sorted(g.scores);const position=ranking.findIndex(x=>x.actor===actor);
+        return {score:g.scores[actor]||{points:0,wins:0},position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
+}
+export async function startReview(message,now=Date.now()){
+    return store.update(s=>{const g=groupState(s,message.key.remoteJid),actor=messageActor(message);const review=g.reviews[actor] ||= {wrongIds:[],recent:[],round:null};
+        if(review.round?.status==='open'&&review.round.expiresAt>now)return {round:review.round,remaining:review.wrongIds.length};
+        const pool=quizQuestions.filter(q=>review.wrongIds.includes(q.id));if(!pool.length)throw new InputError('Você não tem questões erradas para revisar neste grupo. Os erros são registrados a partir desta atualização.');
+        const unseen=pool.filter(q=>!review.recent.includes(q.id)),question=(unseen.length?unseen:pool)[randomInt((unseen.length?unseen:pool).length)];
+        review.round=buildQuestion(question,now,300000);review.recent=[...(unseen.length?review.recent:[]),question.id].slice(-128);return {round:review.round,remaining:review.wrongIds.length};});
+}
+export async function answerReview(message,letter,now=Date.now()){
+    const answer=String(letter).toUpperCase();if(!/^[ABCD]$/.test(answer))throw new InputError('Responda com !revisao A, B, C ou D.');
+    return store.update(s=>{const g=groupState(s,message.key.remoteJid),review=g.reviews[messageActor(message)],round=review?.round;
+        if(!round||round.status!=='open'||round.expiresAt<=now)throw new InputError('Não há revisão aberta para você. Use !revisao.');
+        const correct='ABCD'.indexOf(answer)===round.answer;round.status='answered';if(correct)review.wrongIds=review.wrongIds.filter(id=>id!==round.questionId);
+        return {correct,answer:round.options[round.answer],explanation:explanationText(round),remaining:review.wrongIds.length};});
+}
+const actorNumber=message=>message.key?.participant||message.participant;
+async function challengeNumber(message){
+    if(!actorNumber(message))throw new InputError('Não consegui identificar seu contato para o desafio.');
+    try{return (await resolveDuelNumbers(message.key.remoteJid,actorNumber(message)))[0];}catch{throw new InputError('Não consegui conferir os participantes. Tente novamente.');}
+}
+const challengeStatus=c=>c&&['invited','playing'].includes(c.status);
+export function formatChallenge(c,now=Date.now()){
+    const r=c.round;
+    return `⚔️ *Desafio • pergunta ${c.index+1}/5*\n${c.players.map(p=>`${p.name}: ${p.points}`).join(' × ')}\n\n${r.category} • ${r.difficulty}\n${r.text}\n\n${r.options.map((o,i)=>`${'ABCD'[i]}) ${o}`).join('\n')}\n\n!desafio A, B, C ou D • Uma resposta por participante.\n⏳ ${Math.max(0,Math.ceil((r.expiresAt-now)/1000))}s. A resposta só aparece após ambos responderem ou acabar o tempo.`;
+}
+function advanceChallenge(g,c,now){
+    const r=c.round;let summary=`Resposta: ${'ABCD'[r.answer]}) ${r.options[r.answer]}\n💡 ${explanationText(r)}`;
+    for(const p of c.players){const answer=r.attempts[p.number];if(answer===undefined)continue;const correct=answer===r.answer;
+        recordQuizAttempt(g,p.actor,p.name,r,correct,now);if(correct){p.points++;awardQuizPoints(g,p.actor,p.name,now);}}
+    if(c.index===4){c.status='finished';c.finishedAt=now;const [a,b]=c.players;const winner=a.points===b.points?null:a.points>b.points?a:b;
+        for(const p of c.players){const stats=g.stats[p.actor] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
+        return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points}/5`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nCada acerto valeu 10 pontos no quiz e na temporada.`;
+    }
+    c.index++;c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[c.index]),now);
+    return summary+'\n\n'+formatChallenge(c,now);
+}
+export async function inviteChallenge(message,target,now=Date.now()){
+    if(!target)throw new InputError('Uso: !desafio @pessoa. São cinco perguntas para os dois participantes.');
+    let numbers;try{numbers=await resolveDuelNumbers(message.key.remoteJid,actorNumber(message),target);}catch{throw new InputError('Não consegui conferir os participantes. Tente novamente.');}
+    if(!actorNumber(message)||numbers.some(n=>!n))throw new InputError('Não consegui identificar os participantes.');
+    const [number,other]=numbers;if(number===other)throw new InputError('Escolha outra pessoa para desafiar.');
+    return store.update(s=>{const g=groupState(s,message.key.remoteJid);if(challengeStatus(g.challenge)&&g.challenge.expiresAt>now)throw new InputError('Já existe um desafio ativo neste grupo.');
+        g.challenge={id:randomUUID(),status:'invited',players:[{number,actor:messageActor(message),name:displayName(message),points:0},{number:other,actor:null,name:'Desafiado(a)',points:0}],createdAt:now,expiresAt:now+300000};
+        return `⚔️ ${displayName(message)} desafiou @${whatsappNumber(target)} para 5 perguntas!\nO desafiado deve enviar !desafio aceitar em até 5 minutos.\n!desafio cancelar encerra o convite.`;});
+}
+export async function acceptChallenge(message,now=Date.now()){
+    const number=await challengeNumber(message);
+    return store.update(s=>{const g=groupState(s,message.key.remoteJid),c=g.challenge;
+        if(!c||c.status!=='invited'||c.expiresAt<=now)throw new InputError('Não há convite válido neste grupo.');
+        if(c.players[1].number!==number)throw new InputError('Este desafio não é para você.');
+        c.players[1].actor=messageActor(message);c.players[1].name=displayName(message);c.status='playing';c.index=0;c.questionIds=[];
+        let category;for(let i=0;i<5;i++){const q=selectLearningQuestion(g.recent,category,{},randomInt,c.questionIds);c.questionIds.push(q.id);category=q.category;}
+        g.recent=[...g.recent,...c.questionIds].slice(-quizQuestions.length);c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[0]),now);c.expiresAt=now+10*60000;
+        return formatChallenge(c,now);});
+}
+export async function answerChallenge(message,letter,now=Date.now()){
+    if(!/^[ABCD]$/i.test(letter))throw new InputError('Use !desafio A, B, C ou D.');const number=await challengeNumber(message);
+    return store.update(s=>{const g=groupState(s,message.key.remoteJid),c=g.challenge;
+        if(!c||c.status!=='playing'||c.expiresAt<=now)throw new InputError('Não há desafio em andamento.');
+        if(!c.players.some(p=>p.number===number))throw new InputError('Só os dois participantes podem responder.');
+        if(c.round.expiresAt<=now)throw new InputError('O tempo desta pergunta acabou. Aguarde a próxima.');
+        if(Object.hasOwn(c.round.attempts,number))throw new InputError('Sua resposta já foi registrada.');
+        c.round.attempts[number]='ABCD'.indexOf(letter.toUpperCase());
+        return Object.keys(c.round.attempts).length===2?advanceChallenge(g,c,now):'✅ Resposta registrada. Aguarde a outra pessoa responder ou o tempo acabar.';});
+}
+export async function cancelChallenge(message,now=Date.now()){
+    const number=await challengeNumber(message);
+    return store.update(s=>{const c=groupState(s,message.key.remoteJid).challenge;if(!challengeStatus(c))throw new InputError('Não há desafio ativo.');
+        if(!c.players.some(p=>p.number===number)&&!message.key.fromMe)throw new InputError('Apenas os participantes ou o dono podem cancelar.');c.status='cancelled';c.finishedAt=now;return 'Desafio cancelado.';});
+}
+export async function runLearningTimers({now=Date.now(),send,instance}={}){
+    const snapshot=await store.read();
+    for(const [group,old]of Object.entries(snapshot.groups)){
+        if(Object.entries(old.seasons||{}).some(([key,v])=>key<monthKey(now)&&!v.closedAt))await store.update(s=>closeSeasons(groupState(s,group),now));
+        const c=old.challenge;
+        if(!challengeStatus(c)||!(await groupAllows(group,'desafio')))continue;
+        if(c.status==='invited'&&c.expiresAt>now)continue;
+        if(c.status==='playing'&&c.round?.expiresAt>now&&c.expiresAt>now)continue;
+        const text=await store.update(s=>{const g=groupState(s,group),current=g.challenge;if(!challengeStatus(current))return null;
+            if(current.expiresAt<=now){current.status='expired';return '⏰ O desafio expirou. Use !desafio @pessoa para outro.';}
+            if(current.status==='playing'&&current.round.expiresAt<=now)return '⏰ Tempo da pergunta encerrado.\n'+advanceChallenge(g,current,now);return null;});
+        if(text&&send)try{await send(instance,group,text);}catch{await recordEvent('error','Falha ao enviar atualização do desafio.');}
+    }
+}
+export async function learningOverview(group){
+    const state=await store.read();const groups=Object.entries(state.groups).filter(([id])=>!group||id===group);const result={attempts:0,correct:0,participants:0,themes:{}};
+    for(const [,g]of groups)for(const stats of Object.values(g.stats||{})){result.participants+=Number((stats.attempts||0)>0);result.attempts+=stats.attempts||0;result.correct+=stats.correct||0;
+        for(const [name,v]of Object.entries(stats.byTheme||{})){const theme=result.themes[name] ||= {attempts:0,correct:0};theme.attempts+=v.attempts;theme.correct+=v.correct;}}
+    return result;
+}
+export async function challengeStatusText(group,now=Date.now()){
+    const c=(await store.read()).groups[group]?.challenge;if(!c)throw new InputError('Não há desafio neste grupo. Use !desafio @pessoa.');
+    if(c.status==='playing')return formatChallenge(c,now);
+    if(c.status==='invited')return `Convite de ${c.players[0].name} aguardando aceite.\nO desafiado deve usar !desafio aceitar. Prazo: ${Math.max(0,Math.ceil((c.expiresAt-now)/1000))}s.`;
+    return `Desafio ${c.status==='finished'?'concluído':c.status==='cancelled'?'cancelado':'expirado'}.\n`+c.players.map(p=>`${p.name}: ${p.points}/5`).join('\n');
+}

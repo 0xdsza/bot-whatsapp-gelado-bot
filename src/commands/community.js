@@ -1,0 +1,75 @@
+import {quizThemes} from '../services/learningService.js';
+import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
+import { isOwner,isGroupAdmin } from '../services/permissions.js';
+import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
+import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,answerQuiz,quizRanking,stopQuiz,formatQuestion } from '../services/communityService.js';
+const reply=(message,instance,text)=>sendReply(instance,message.key.remoteJid,text,message.key.id);
+const safe=handler=>async(message,instance,args)=>{try{await handler(message,instance,args);}catch(error){if(error instanceof InputError)await reply(message,instance,error.message);else throw error;}};
+const fullText=message=>message.message?.conversation||message.message?.extendedTextMessage?.text||message.message?.imageMessage?.caption||message.message?.videoMessage?.caption||'';
+const body=message=>fullText(message).trim().replace(/^!\S+\s*/, '');
+export const enqueteCommand=safe(async(message,instance)=>{
+    const {name,values}=parsePoll(body(message));await sendPoll(instance,message.key.remoteJid,name,values);
+});
+export const lembreteCommand=safe(async(message,instance,args)=>{
+    const action=args[0]?.toLowerCase();const group=message.key.remoteJid;const actor=messageActor(message);
+    if(action==='listar'){
+        const jobs=await listReminders(group,actor);
+        await reply(message,instance,jobs.length?'⏰ *Seus lembretes neste grupo*\n\n'+jobs.map(j=>`${j.id.slice(0,8)} • ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(j.dueAt))}\n${j.preview}`).join('\n\n')+'\n\nHorário de Brasília. Cancelar: !lembrete cancelar ID':'Você não tem lembretes pendentes neste grupo.');return;
+    }
+    if(action==='cancelar'){
+        try{await cancelReminder(group,actor,args[1],isOwner(message));}catch(error){throw new InputError(error.message);}
+        await reply(message,instance,'✅ Lembrete cancelado.');return;
+    }
+    const duration=parseDuration(args[0]);const text=body(message).replace(/^\S+\s*/, '').trim();
+    if(!text||text.length>3800)throw new InputError('Escreva a mensagem após o prazo, com até 3800 caracteres.\nExemplo: !lembrete 30m beber água');
+    let id;
+    try{id=await createSchedule({instance,group,owner:actor,type:'text',content:`⏰ *Lembrete*\n${text}`,dueAt:Date.now()+duration,command:'lembrete'});}catch(error){throw new InputError(error.message);}
+    await reply(message,instance,`✅ Lembrete agendado para daqui a ${args[0]}.\nID: ${id.slice(0,8)}\n!lembrete listar • !lembrete cancelar ${id.slice(0,8)}`);
+});
+export const aniversarioCommand=safe(async(message,instance,args)=>{
+    const action=args[0]?.toLowerCase();
+    if(action==='cadastrar'){
+        await setBirthday(message,args[1]);await reply(message,instance,`🎂 Aniversário cadastrado em ${args[1]} neste grupo. Os parabéns são enviados às 9h de Brasília.\nSe nasceu em 29/02, o aviso ocorre em 28/02 nos anos sem essa data.`);return;
+    }
+    if(action==='remover'){
+        await removeBirthday(message);await reply(message,instance,'✅ Seu aniversário foi removido deste grupo.');return;
+    }
+    if(['lista','listar'].includes(action)){
+        const list=await listBirthdays(message.key.remoteJid);
+        await reply(message,instance,list.length?'🎂 *Aniversários do grupo*\n\n'+list.slice(0,80).map(b=>`${String(b.day).padStart(2,'0')}/${String(b.month).padStart(2,'0')} • ${b.name}`).join('\n')+(list.length>80?'\nMostrando os próximos 80.':''):'Nenhum aniversário cadastrado neste grupo.');return;
+    }
+    throw new InputError('🎂 *Aniversários*\n!aniversario cadastrar 15/08\n!aniversario lista\n!aniversario remover\nCada pessoa cadastra a própria data, por grupo.');
+});
+export const sorteioCommand=safe(async(message,instance)=>{
+    const mentions=messageMentions(message);const winner=drawWinner(mentions);const label=winner.split('@')[0].split(':')[0];
+    await sendMessage(instance,message.key.remoteJid,`🎲 *Resultado do sorteio*\n\n🏆 Sorteado(a): @${label}\nParticipantes: ${mentions.length}`,[winner]);
+});
+export const quizCommand=safe(async(message,instance,args)=>{
+    const action=args[0]?.toLowerCase();
+    if(action==='ranking'){
+        const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${i+1}. ${s.name} — ${s.points} pontos (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
+    }
+    if(action==='parar'){
+        if(!(await isGroupAdmin(message,instance)))throw new InputError('Apenas administradores do grupo ou o dono podem parar o quiz.');
+        await stopQuiz(message.key.remoteJid);await reply(message,instance,'Quiz encerrado pelo administrador.');return;
+    }
+    if(/^[abcd]$/.test(action||'')){
+        const result=await answerQuiz(message,action);
+        await reply(message,instance,result.correct?`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +10 pontos • Total: ${result.points}\nEnvie !quiz para outra rodada.`:'❌ Não foi dessa vez. Sua tentativa nesta rodada já foi usada. Aguarde o resultado ou a próxima pergunta.');return;
+    }
+    if(action==='temas'){
+        await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade intermediario\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos dois níveis.');return;
+    }
+    let options;
+    if(action==='tema'){
+        const values=args.slice(1);let difficulty;
+        if(['dificil','intermediario','todos'].includes(values.at(-1)?.toLowerCase())&&values.length>1)difficulty=values.pop();
+        const theme=values.join(' ');if(!theme)throw new InputError('Exemplo: !quiz tema calculo. Veja !quiz temas.');
+        options={theme:theme==='todos'?null:theme,difficulty};
+    }else if(action==='dificuldade'){
+        if(!args[1])throw new InputError('Use !quiz dificuldade intermediario, dificil ou todos.');
+        options={difficulty:args[1]==='todos'?null:args[1]};
+    }else if(action==='aleatorio')options={theme:null,difficulty:null};
+    else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz ranking ou !quiz parar.');
+    const result=await startQuiz(message,Date.now(),options);await reply(message,instance,(result.existing?'Já existe uma pergunta aberta. Conclua esta rodada antes de mudar o filtro.\n\n':'')+formatQuestion(result.round));
+});

@@ -24,7 +24,7 @@ const duelCommand = async (message, instance, args) => {
         
         // Check if accepting a duel
         if (args && args[0] === 'aceitar') {
-            const result = await acceptDuel(remoteJid, challengerNumber);
+            const result = await acceptDuel(remoteJid, challengerNumber, undefined, 'coin');
             
             if (typeof result === 'string') {
                 await sendReply(instance, remoteJid, result, message.key.id);

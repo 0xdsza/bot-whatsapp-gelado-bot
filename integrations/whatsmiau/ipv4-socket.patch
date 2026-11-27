@@ -1,0 +1,139 @@
+diff --git a/lib/whatsmiau/ipv4_socket.go b/lib/whatsmiau/ipv4_socket.go
+new file mode 100644
+index 0000000..e666db1
+--- /dev/null
++++ b/lib/whatsmiau/ipv4_socket.go
+@@ -0,0 +1,45 @@
++package whatsmiau
++
++import (
++	"context"
++	"net"
++	"net/http"
++	"os"
++	"strings"
++	"time"
++
++	"go.mau.fi/whatsmeow"
++	"go.uber.org/zap"
++)
++
++func useIPv4Socket(instanceID, proxyHost string) bool {
++	if proxyHost != "" || instanceID == "" {
++		return false
++	}
++	for _, id := range strings.Split(os.Getenv("WHATSAPP_IPV4_INSTANCES"), ",") {
++		if strings.TrimSpace(id) == instanceID {
++			return true
++		}
++	}
++	return false
++}
++
++func newIPv4SocketHTTPClient() *http.Client {
++	transport := http.DefaultTransport.(*http.Transport).Clone()
++	dialer := &net.Dialer{Timeout: 10 * time.Second, KeepAlive: 20 * time.Second}
++	transport.DialContext = func(ctx context.Context, network, address string) (net.Conn, error) {
++		return dialer.DialContext(ctx, "tcp4", address)
++	}
++	return &http.Client{Transport: transport}
++}
++
++// Applies only to explicitly selected instances without an explicit proxy.
++// Media downloads and other instances retain their existing transports.
++func configureIPv4Socket(client *whatsmeow.Client, instanceID, proxyHost string) {
++	if !useIPv4Socket(instanceID, proxyHost) {
++		return
++	}
++	client.SetWebsocketHTTPClient(newIPv4SocketHTTPClient())
++	client.SetPreLoginHTTPClient(newIPv4SocketHTTPClient())
++	zap.L().Info("using IPv4 for WhatsApp socket", zap.String("instance", instanceID))
++}
+diff --git a/lib/whatsmiau/ipv4_socket_test.go b/lib/whatsmiau/ipv4_socket_test.go
+new file mode 100644
+index 0000000..3f6e5db
+--- /dev/null
++++ b/lib/whatsmiau/ipv4_socket_test.go
+@@ -0,0 +1,46 @@
++package whatsmiau
++
++import (
++	"net"
++	"net/http"
++	"net/http/httptest"
++	"testing"
++)
++
++func TestIPv4SocketSelection(t *testing.T) {
++	t.Setenv("WHATSAPP_IPV4_INSTANCES", "general, selected")
++	if !useIPv4Socket("general", "") || !useIPv4Socket("selected", "") {
++		t.Fatal("selected instance not enabled")
++	}
++	if useIPv4Socket("other", "") || useIPv4Socket("general", "proxy.local") || useIPv4Socket("", "") {
++		t.Fatal("unselected or proxied instance changed")
++	}
++	t.Setenv("WHATSAPP_IPV4_INSTANCES", "")
++	if useIPv4Socket("general", "") {
++		t.Fatal("must default to existing transport")
++	}
++}
++
++func TestIPv4SocketTransport(t *testing.T) {
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNoContent) }))
++	defer server.Close()
++	client := newIPv4SocketHTTPClient()
++	defer client.CloseIdleConnections()
++	response, err := client.Get(server.URL)
++	if err != nil {
++		t.Fatal(err)
++	}
++	response.Body.Close()
++	if response.StatusCode != http.StatusNoContent {
++		t.Fatal(response.StatusCode)
++	}
++	ipv6, err := net.Listen("tcp6", "[::1]:0")
++	if err != nil {
++		t.Skip("IPv6 loopback unavailable")
++	}
++	defer ipv6.Close()
++	if response, err = client.Get("http://" + ipv6.Addr().String()); err == nil {
++		response.Body.Close()
++		t.Fatal("IPv6 unexpectedly used")
++	}
++}
+diff --git a/lib/whatsmiau/whatsmeow.go b/lib/whatsmiau/whatsmeow.go
+index b776fb7..f5b1231 100644
+--- a/lib/whatsmiau/whatsmeow.go
++++ b/lib/whatsmiau/whatsmeow.go
+@@ -144,6 +144,7 @@ func LoadMiau(ctx context.Context, container *sqlstore.Container) {
+ 
+ 		instanceFound, ok := instanceByRemoteJid[client.Store.ID.String()]
+ 		if ok {
++			configureIPv4Socket(client, instanceFound.ID, instanceFound.InstanceProxy.ProxyHost)
+ 			configProxy(client, instanceFound.InstanceProxy)
+ 			if env.Env.CallsEnabled {
+ 				callClients.Store(instanceFound.ID, newCallClient(client))
+@@ -421,6 +422,7 @@ func (s *Whatsmiau) generateClient(ctx context.Context, id string) (*whatsmeow.C
+ 	// trying recover existent connection
+ 	if s.hasSomeDevice(client) {
+ 		if instanceFound := s.getInstanceCached(id); instanceFound != nil {
++			configureIPv4Socket(client, instanceFound.ID, instanceFound.InstanceProxy.ProxyHost)
+ 			configProxy(client, instanceFound.InstanceProxy)
+ 		}
+ 
+@@ -481,6 +483,7 @@ func (s *Whatsmiau) observeConnection(client *whatsmeow.Client, id string, phone
+ 	}
+ 
+ 	if instanceFound := s.getInstance(id); instanceFound != nil {
++		configureIPv4Socket(client, instanceFound.ID, instanceFound.InstanceProxy.ProxyHost)
+ 		configProxy(client, instanceFound.InstanceProxy)
+ 	}
+ 	if err := client.Connect(); err != nil {
+@@ -771,6 +774,7 @@ func (s *Whatsmiau) Restart(ctx context.Context, id string) error {
+ 	}
+ 
+ 	client := newWhatsmeowClient(device, s.logger)
++	configureIPv4Socket(client, instance.ID, instance.InstanceProxy.ProxyHost)
+ 	configProxy(client, instance.InstanceProxy)
+ 	client.AddEventHandler(s.handleClient(id, client))
+ 	s.storeClient(id, client)

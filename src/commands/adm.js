@@ -6,7 +6,7 @@ const admCommand = async (message, instance, args) => {
         const userNumber = message.key.participant?.replace('@lid', '').replace('@s.whatsapp.net', '') ||
             message.key.remoteJid?.replace('@s.whatsapp.net', '');
         const guess = args?.[0];
-        const result = await playAdminChallenge(userNumber, guess);
+        const result = await playAdminChallenge(userNumber, guess, message.key.remoteJid);
         await sendReply(instance, message.key.remoteJid, result, message.key.id);
     } catch (error) {
         console.error('Error in adm command:', error);

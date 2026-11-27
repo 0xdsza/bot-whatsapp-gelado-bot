@@ -1,0 +1,705 @@
+diff --git a/docs/docs.go b/docs/docs.go
+index 4d97d0d..bb074f4 100644
+--- a/docs/docs.go
++++ b/docs/docs.go
+@@ -9446,6 +9446,7 @@ const docTemplate = `{
+                 "sticker"
+             ],
+             "properties": {
++                "audio": {"description": "Optional Ogg/Opus base64 data URI. Requires animated 512x512 WebP with matching duration, up to 10 seconds.", "type": "string"},
+                 "delay": {
+                     "type": "integer",
+                     "maximum": 300000,
+diff --git a/docs/swagger.json b/docs/swagger.json
+index 05165eb..fb4a1a8 100644
+--- a/docs/swagger.json
++++ b/docs/swagger.json
+@@ -1795,6 +1795,7 @@
+         },
+         "dto.SendStickerRequest": {
+             "properties": {
++                "audio": {"description": "Optional Ogg/Opus base64 data URI. Requires animated 512x512 WebP with matching duration, up to 10 seconds.", "type": "string"},
+                 "delay": {
+                     "maximum": 300000,
+                     "minimum": 0,
+diff --git a/docs/swagger.yaml b/docs/swagger.yaml
+index 1a90970..ecc9d70 100644
+--- a/docs/swagger.yaml
++++ b/docs/swagger.yaml
+@@ -1203,6 +1203,9 @@ definitions:
+     type: object
+   dto.SendStickerRequest:
+     properties:
++      audio:
++        description: Optional Ogg/Opus base64 data URI for animated 512x512 sound stickers, up to 10 seconds.
++        type: string
+       delay:
+         maximum: 300000
+         minimum: 0
+diff --git a/lib/whatsmiau/event_emitter.go b/lib/whatsmiau/event_emitter.go
+index 42e9731..d9ac5da 100644
+--- a/lib/whatsmiau/event_emitter.go
++++ b/lib/whatsmiau/event_emitter.go
+@@ -348,7 +348,7 @@ func (s *Whatsmiau) handleLoggedOut(id string) {
+ }
+ func (s *Whatsmiau) handleMessageEvent(id string, instance *models.Instance, e *events.Message, eventMap map[webhookConfigEvent]bool) {
+ 	if e.Message != nil {
+-		if pm := e.Message.GetProtocolMessage(); pm != nil {
++		if pm := unwrapAudioSticker(e.Message).GetProtocolMessage(); pm != nil {
+ 			switch pm.GetType() {
+ 			case waE2E.ProtocolMessage_REVOKE:
+ 				s.handleMessageDeleteEvent(id, instance, e, eventMap)
+@@ -400,13 +400,19 @@ func (s *Whatsmiau) handleMessageEvent(id string, instance *models.Instance, e *
+ 		Event:    WookMessagesUpsert,
+ 	}
+ 
+-	if wookMessage.Data.Message != nil && len(wookMessage.Data.Message.Base64) > 0 {
+-		b64Temp := wookMessage.Data.Message.Base64
+-		wookMessage.Data.Message.Base64 = ""
+-		zap.L().Debug("message event", zap.String("instance", id), zap.Any("data", wookMessage.Data))
+-		wookMessage.Data.Message.Base64 = b64Temp
+-	} else if wookMessage.Data.Message != nil {
++	if raw := wookMessage.Data.Message; raw != nil {
++		visual := raw.Base64
++		raw.Base64 = ""
++		audio := ""
++		if raw.StickerMessage != nil {
++			audio = raw.StickerMessage.Audio
++			raw.StickerMessage.Audio = ""
++		}
+ 		zap.L().Debug("message event", zap.String("instance", id), zap.Any("data", wookMessage.Data))
++		raw.Base64 = visual
++		if raw.StickerMessage != nil {
++			raw.StickerMessage.Audio = audio
++		}
+ 	}
+ 
+ 	s.emit(wookMessage, instance.Webhook)
+@@ -425,7 +431,7 @@ func (s *Whatsmiau) handleMessageDeleteEvent(id string, instance *models.Instanc
+ 		return
+ 	}
+ 
+-	pm := e.Message.GetProtocolMessage()
++	pm := unwrapAudioSticker(e.Message).GetProtocolMessage()
+ 	pKey := pm.GetKey()
+ 	if pKey == nil {
+ 		return
+@@ -465,7 +471,7 @@ func (s *Whatsmiau) resolveEditContent(id string, e *events.Message) (*WookKey,
+ 	var originalKey *WookKey
+ 	var editedMsg *waE2E.Message
+ 
+-	if pm := e.Message.GetProtocolMessage(); pm != nil && pm.GetType() == waE2E.ProtocolMessage_MESSAGE_EDIT {
++	if pm := unwrapAudioSticker(e.Message).GetProtocolMessage(); pm != nil && pm.GetType() == waE2E.ProtocolMessage_MESSAGE_EDIT {
+ 		if pKey := pm.GetKey(); pKey != nil {
+ 			originalKey = &WookKey{RemoteJid: pKey.GetRemoteJID(), FromMe: pKey.GetFromMe(), Id: pKey.GetID(), Participant: pKey.GetParticipant()}
+ 		}
+@@ -958,6 +964,7 @@ func (s *Whatsmiau) emitConnectionUpdate(id string, state string, statusReason i
+ // It only inspects the content of the protobuf message itself –
+ // media upload (URL/Base64 generation) is handled later by the caller.
+ func (s *Whatsmiau) parseWAMessage(m *waE2E.Message) (string, *WookMessageRaw, *waE2E.ContextInfo) {
++	m = unwrapAudioSticker(m)
+ 	var messageType string
+ 	raw := &WookMessageRaw{}
+ 	var ci *waE2E.ContextInfo
+@@ -1135,6 +1142,7 @@ func (s *Whatsmiau) parseWAMessage(m *waE2E.Message) (string, *WookMessageRaw, *
+ 		messageType = "stickerMessage"
+ 		ci = sticker.GetContextInfo()
+ 		raw.StickerMessage = &WookStickerMessageRaw{
++			HasAudio:          sticker.GetAudioMessage() != nil,
+ 			Url:               sticker.GetURL(),
+ 			FileSha256:        b64(sticker.GetFileSHA256()),
+ 			FileEncSha256:     b64(sticker.GetFileEncSHA256()),
+@@ -1366,7 +1374,7 @@ func (s *Whatsmiau) convertEventMessage(id string, instance *models.Instance, ev
+ 
+ 	// Always unwrap to work with the real content
+ 	e := evt.UnwrapRaw()
+-	m := e.Message
++	m := unwrapAudioSticker(e.Message)
+ 
+ 	// Build the key
+ 	addressingMode := "lid"
+@@ -1443,6 +1451,12 @@ func (s *Whatsmiau) convertEventMessage(id string, instance *models.Instance, ev
+ 	case "stickerMessage":
+ 		if st := m.GetStickerMessage(); st != nil {
+ 			raw.MediaURL, raw.Base64 = s.uploadMessageFile(ctx, instance, client, st, st.GetMimetype(), "")
++			if audio := st.GetAudioMessage(); audio != nil && raw.StickerMessage != nil {
++				_, encoded := s.uploadMessageFile(ctx, instance, client, audio, audio.GetMimetype(), "")
++				if encoded != "" {
++					raw.StickerMessage.Audio = "data:audio/ogg;codecs=opus;base64," + encoded
++				}
++			}
+ 		}
+ 	case "ptvMessage":
+ 		if ptv := m.GetPtvMessage(); ptv != nil {
+diff --git a/lib/whatsmiau/models_more.go b/lib/whatsmiau/models_more.go
+index 66ec953..3ae48b6 100644
+--- a/lib/whatsmiau/models_more.go
++++ b/lib/whatsmiau/models_more.go
+@@ -3,6 +3,8 @@ package whatsmiau
+ import "time"
+ 
+ type WookStickerMessageRaw struct {
++	Audio             string `json:"audio,omitempty"`
++	HasAudio          bool   `json:"hasAudio,omitempty"`
+ 	Url               string `json:"url,omitempty"`
+ 	FileSha256        string `json:"fileSha256,omitempty"`
+ 	FileEncSha256     string `json:"fileEncSha256,omitempty"`
+@@ -55,9 +57,9 @@ type WookPollVote struct {
+ }
+ 
+ type WookPollUpdateMessageRaw struct {
+-	PollCreationMessageKey *WookKey     `json:"pollCreationMessageKey,omitempty"`
++	PollCreationMessageKey *WookKey      `json:"pollCreationMessageKey,omitempty"`
+ 	Vote                   *WookPollVote `json:"vote,omitempty"`
+-	SenderTimestampMs      string       `json:"senderTimestampMs,omitempty"`
++	SenderTimestampMs      string        `json:"senderTimestampMs,omitempty"`
+ }
+ 
+ type WookPollUpdate struct {
+diff --git a/lib/whatsmiau/send_more.go b/lib/whatsmiau/send_more.go
+index f1ba8ea..aaaa0e4 100644
+--- a/lib/whatsmiau/send_more.go
++++ b/lib/whatsmiau/send_more.go
+@@ -3,6 +3,7 @@ package whatsmiau
+ import (
+ 	"context"
+ 	"fmt"
++	"math"
+ 	"strings"
+ 	"time"
+ 
+@@ -141,6 +142,7 @@ func (s *Whatsmiau) SendPtv(ctx context.Context, data *SendPtvRequest) (*SendPtv
+ // --- SendSticker ---
+ 
+ type SendStickerRequest struct {
++	Audio            string     `json:"audio,omitempty"`
+ 	InstanceID       string     `json:"instance_id"`
+ 	StickerURL       string     `json:"sticker_url"`
+ 	RemoteJID        *types.JID `json:"remote_jid"`
+@@ -171,6 +173,22 @@ func (s *Whatsmiau) SendSticker(ctx context.Context, data *SendStickerRequest) (
+ 		return nil, err
+ 	}
+ 
++	var soundAudio []byte
++	var soundSeconds float64
++	if data.Audio != "" {
++		if !strings.HasPrefix(data.Audio, "data:audio/ogg") {
++			return nil, fmt.Errorf("sound audio must be an Ogg/Opus base64 data URI")
++		}
++		soundAudio, err = s.fetchBytes(ctx, data.Audio)
++		if err != nil {
++			return nil, err
++		}
++		soundSeconds, err = validateSoundSticker(dataBytes, soundAudio)
++		if err != nil {
++			return nil, err
++		}
++	}
++
+ 	uploaded, err := client.Upload(ctx, dataBytes, whatsmeow.MediaImage)
+ 	if err != nil {
+ 		return nil, err
+@@ -187,6 +205,21 @@ func (s *Whatsmiau) SendSticker(ctx context.Context, data *SendStickerRequest) (
+ 		ContextInfo:   buildContextInfo(data.Quote, mentioned, everyone),
+ 	}
+ 
++	if len(soundAudio) > 0 {
++		uploadedAudio, err := client.Upload(ctx, soundAudio, whatsmeow.MediaAudio)
++		if err != nil {
++			return nil, err
++		}
++		audio := &waE2E.AudioMessage{
++			URL: proto.String(uploadedAudio.URL), Mimetype: proto.String("audio/ogg; codecs=opus"),
++			FileSHA256: uploadedAudio.FileSHA256, FileLength: proto.Uint64(uploadedAudio.FileLength),
++			Seconds: proto.Uint32(uint32(math.Max(1, math.Ceil(soundSeconds)))), PTT: proto.Bool(true),
++			MediaKey: uploadedAudio.MediaKey, FileEncSHA256: uploadedAudio.FileEncSHA256,
++			DirectPath: proto.String(uploadedAudio.DirectPath), MediaKeyTimestamp: proto.Int64(time.Now().Unix()),
++		}
++		attachSoundStickerAudio(&sticker, audio)
++	}
++
+ 	res, err := client.SendMessage(ctx, resolved, &waE2E.Message{StickerMessage: &sticker})
+ 	if err != nil {
+ 		return nil, err
+diff --git a/lib/whatsmiau/sound_sticker.go b/lib/whatsmiau/sound_sticker.go
+new file mode 100644
+index 0000000..5653976
+--- /dev/null
++++ b/lib/whatsmiau/sound_sticker.go
+@@ -0,0 +1,134 @@
++package whatsmiau
++
++import (
++	"encoding/binary"
++	"fmt"
++	"math"
++
++	"go.mau.fi/whatsmeow/proto/waE2E"
++	"google.golang.org/protobuf/proto"
++)
++
++const soundStickerMaxBytes = 500 * 1024
++const soundAudioMaxBytes = 512 * 1024
++
++// soundStickerDuration validates an animated WebP and returns its loop duration.
++func soundStickerDuration(data []byte) (float64, error) {
++	if len(data) < 12 || len(data) > soundStickerMaxBytes || string(data[:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
++		return 0, fmt.Errorf("sound sticker must be animated WebP, at most 500 KiB")
++	}
++	var duration uint64
++	animated := false
++	width, height := uint32(0), uint32(0)
++	for pos := 12; pos+8 <= len(data); {
++		size := int(binary.LittleEndian.Uint32(data[pos+4 : pos+8]))
++		end := pos + 8 + size
++		if size < 0 || end > len(data) {
++			return 0, fmt.Errorf("invalid WebP chunk")
++		}
++		chunk := data[pos+8 : end]
++		switch string(data[pos : pos+4]) {
++		case "VP8X":
++			if len(chunk) < 10 {
++				return 0, fmt.Errorf("invalid WebP dimensions")
++			}
++			width = 1 + uint24(chunk[4:7])
++			height = 1 + uint24(chunk[7:10])
++		case "ANIM":
++			animated = true
++		case "ANMF":
++			if len(chunk) < 16 {
++				return 0, fmt.Errorf("invalid WebP frame")
++			}
++			duration += uint64(uint24(chunk[12:15]))
++		}
++		pos = end + (size % 2)
++	}
++	if !animated || width != 512 || height != 512 || duration == 0 || duration > 10000 {
++		return 0, fmt.Errorf("sound sticker must be animated 512x512 WebP, up to 10 seconds")
++	}
++	return float64(duration) / 1000, nil
++}
++func uint24(data []byte) uint32 { return uint32(data[0]) | uint32(data[1])<<8 | uint32(data[2])<<16 }
++
++// opusDuration reads Ogg granules without decoding or executing another process.
++func opusDuration(data []byte) (float64, error) {
++	if len(data) < 47 || len(data) > soundAudioMaxBytes {
++		return 0, fmt.Errorf("sound audio must be Ogg/Opus, at most 512 KiB")
++	}
++	var granule uint64
++	var preskip uint16
++	head := false
++	for pos := 0; pos < len(data); {
++		if pos+27 > len(data) || string(data[pos:pos+4]) != "OggS" || data[pos+4] != 0 {
++			return 0, fmt.Errorf("invalid Ogg page")
++		}
++		segments := int(data[pos+26])
++		body := pos + 27 + segments
++		if body > len(data) {
++			return 0, fmt.Errorf("invalid Ogg lacing")
++		}
++		size := 0
++		for _, n := range data[pos+27 : body] {
++			size += int(n)
++		}
++		end := body + size
++		if end > len(data) {
++			return 0, fmt.Errorf("truncated Ogg audio")
++		}
++		if !head {
++			if size < 19 || string(data[body:body+8]) != "OpusHead" {
++				return 0, fmt.Errorf("audio must use Opus codec")
++			}
++			preskip = binary.LittleEndian.Uint16(data[body+10 : body+12])
++			head = true
++		}
++		value := binary.LittleEndian.Uint64(data[pos+6 : pos+14])
++		if value != math.MaxUint64 && value > granule {
++			granule = value
++		}
++		pos = end
++	}
++	if !head || granule <= uint64(preskip) {
++		return 0, fmt.Errorf("empty Opus audio")
++	}
++	seconds := float64(granule-uint64(preskip)) / 48000
++	if seconds > 10.1 {
++		return 0, fmt.Errorf("sound audio exceeds 10 seconds")
++	}
++	return seconds, nil
++}
++func validateSoundSticker(sticker, audio []byte) (float64, error) {
++	visual, err := soundStickerDuration(sticker)
++	if err != nil {
++		return 0, err
++	}
++	seconds, err := opusDuration(audio)
++	if err != nil {
++		return 0, err
++	}
++	if math.Abs(visual-seconds) > .15 {
++		return 0, fmt.Errorf("sticker and audio durations must match")
++	}
++	return seconds, nil
++}
++
++// The installed Whatsmeow fork already declares the native audio oneof (field 26).
++func attachSoundStickerAudio(sticker *waE2E.StickerMessage, audio *waE2E.AudioMessage) {
++	sticker.Audio = &waE2E.StickerMessage_AudioMessage{AudioMessage: audio}
++	sticker.IsAnimated = proto.Bool(true)
++	sticker.Width = proto.Uint32(512)
++	sticker.Height = proto.Uint32(512)
++}
++
++// New WhatsApp clients wrap received sound stickers in audioStickerMessage.
++func unwrapAudioSticker(message *waE2E.Message) *waE2E.Message {
++	for i := 0; message != nil && i < 4; i++ {
++		wrapper := message.GetAudioStickerMessage()
++		if wrapper == nil || wrapper.GetMessage() == nil {
++			break
++		}
++		message = wrapper.GetMessage()
++	}
++	return message
++}
+diff --git a/lib/whatsmiau/sound_sticker_test.go b/lib/whatsmiau/sound_sticker_test.go
+new file mode 100644
+index 0000000..fb539f4
+--- /dev/null
++++ b/lib/whatsmiau/sound_sticker_test.go
+@@ -0,0 +1,144 @@
++package whatsmiau
++
++import (
++	"encoding/binary"
++	"go.mau.fi/whatsmeow/proto/waE2E"
++	"google.golang.org/protobuf/encoding/protowire"
++	"google.golang.org/protobuf/proto"
++	"os"
++	"testing"
++)
++
++func testChunk(name string, body []byte) []byte {
++	b := append([]byte(name), make([]byte, 4)...)
++	binary.LittleEndian.PutUint32(b[4:], uint32(len(body)))
++	b = append(b, body...)
++	if len(body)%2 != 0 {
++		b = append(b, 0)
++	}
++	return b
++}
++func testSoundWebP(milliseconds uint32) []byte {
++	size := make([]byte, 10)
++	size[4] = 255
++	size[5] = 1
++	size[7] = 255
++	size[8] = 1
++	frame := make([]byte, 16)
++	frame[12] = byte(milliseconds)
++	frame[13] = byte(milliseconds >> 8)
++	frame[14] = byte(milliseconds >> 16)
++	b := append([]byte("RIFF\x00\x00\x00\x00WEBP"), testChunk("VP8X", size)...)
++	b = append(b, testChunk("ANIM", make([]byte, 6))...)
++	b = append(b, testChunk("ANMF", frame)...)
++	binary.LittleEndian.PutUint32(b[4:], uint32(len(b)-8))
++	return b
++}
++func testOpus(seconds float64) []byte {
++	header := make([]byte, 19)
++	copy(header, "OpusHead")
++	header[8] = 1
++	header[9] = 1
++	page := make([]byte, 28)
++	copy(page, "OggS")
++	page[26] = 1
++	page[27] = 19
++	b := append(page, header...)
++	tail := make([]byte, 28)
++	copy(tail, "OggS")
++	binary.LittleEndian.PutUint64(tail[6:], uint64(seconds*48000))
++	tail[26] = 1
++	tail[27] = 1
++	return append(append(b, tail...), 0)
++}
++func TestSoundStickerValidation(t *testing.T) {
++	if seconds, err := validateSoundSticker(testSoundWebP(1000), testOpus(1)); err != nil || seconds != 1 {
++		t.Fatalf("valid media rejected: %v %f", err, seconds)
++	}
++	for name, pair := range map[string][2][]byte{
++		"mismatch": {testSoundWebP(1000), testOpus(2)}, "too long": {testSoundWebP(11000), testOpus(11)}, "bad audio": {testSoundWebP(1000), []byte("fake")}, "bad image": {[]byte("fake"), testOpus(1)}, "truncated": {testSoundWebP(1000), testOpus(1)[:40]},
++	} {
++		t.Run(name, func(t *testing.T) {
++			if _, err := validateSoundSticker(pair[0], pair[1]); err == nil {
++				t.Fatal("invalid media accepted")
++			}
++		})
++	}
++}
++func TestSoundStickerNativeAudioWireRoundTrip(t *testing.T) {
++	sticker := &waE2E.StickerMessage{URL: proto.String("sticker-url"), Mimetype: proto.String("image/webp")}
++	audio := &waE2E.AudioMessage{URL: proto.String("audio-url"), Mimetype: proto.String("audio/ogg; codecs=opus"), PTT: proto.Bool(true), Seconds: proto.Uint32(1), MediaKey: []byte("audio-key")}
++	attachSoundStickerAudio(sticker, audio)
++	raw, err := proto.Marshal(sticker)
++	if err != nil {
++		t.Fatal(err)
++	}
++	found := false
++	for len(raw) > 0 {
++		number, typ, n := protowire.ConsumeTag(raw)
++		if n < 0 {
++			t.Fatal("bad tag")
++		}
++		raw = raw[n:]
++		length := protowire.ConsumeFieldValue(number, typ, raw)
++		if length < 0 {
++			t.Fatal("bad field")
++		}
++		if number == 26 {
++			found = true
++		}
++		raw = raw[length:]
++	}
++	if !found {
++		t.Fatal("audio field 26 missing")
++	}
++	msg := &waE2E.Message{StickerMessage: sticker}
++	encoded, err := proto.Marshal(msg)
++	if err != nil {
++		t.Fatal(err)
++	}
++	decoded := &waE2E.Message{}
++	if err := proto.Unmarshal(encoded, decoded); err != nil {
++		t.Fatal(err)
++	}
++	got := decoded.GetStickerMessage()
++	if got.GetAudioMessage().GetURL() != "audio-url" || !got.GetIsAnimated() || got.GetWidth() != 512 || got.GetHeight() != 512 {
++		t.Fatal("sound sticker lost media metadata")
++	}
++	ordinary := &waE2E.StickerMessage{URL: proto.String("ordinary")}
++	if ordinary.GetAudioMessage() != nil {
++		t.Fatal("ordinary sticker unexpectedly has audio")
++	}
++}
++
++func TestSoundStickerRealFFmpegMedia(t *testing.T) {
++	visual, err := os.ReadFile("testdata/sound-sticker.webp")
++	if err != nil {
++		t.Fatal(err)
++	}
++	audio, err := os.ReadFile("testdata/sound-sticker.ogg")
++	if err != nil {
++		t.Fatal(err)
++	}
++	seconds, err := validateSoundSticker(visual, audio)
++	if err != nil {
++		t.Fatal(err)
++	}
++	if seconds < .9 || seconds > 1.1 {
++		t.Fatalf("unexpected duration %f", seconds)
++	}
++}
++
++func TestIncomingSoundStickerWrapper(t *testing.T) {
++	original := &waE2E.Message{StickerMessage: &waE2E.StickerMessage{Mimetype: proto.String("image/webp")}}
++	attachSoundStickerAudio(original.StickerMessage, &waE2E.AudioMessage{Mimetype: proto.String("audio/ogg; codecs=opus")})
++	wrapped := &waE2E.Message{AudioStickerMessage: &waE2E.FutureProofMessage{Message: original}}
++	service := &Whatsmiau{}
++	kind, raw, _ := service.parseWAMessage(wrapped)
++	if kind != "stickerMessage" || raw.StickerMessage == nil || !raw.StickerMessage.HasAudio {
++		t.Fatal("incoming sound sticker was not recognized")
++	}
++	if unwrapAudioSticker(original) != original {
++		t.Fatal("ordinary message changed")
++	}
++}
+diff --git a/lib/whatsmiau/testdata/sound-sticker.ogg b/lib/whatsmiau/testdata/sound-sticker.ogg
+new file mode 100644
+index 0000000000000000000000000000000000000000..f22a3c24d9fac9fd1c4919b48445d48a02fe069e
+GIT binary patch
+literal 7633
+zcmZXZWmud|vW9VY*TLNecPChIg8SfZ!3h>5I0S+QCxg2~0tA=f?h@P~5MZza$+vs<
+z?5TN2x~lp|_jONQPgkp2TWdnWK>cH|@dJ}DKR*+C+(P53x_G$DTbfxwLkmC$wf#v^
+zeM$efy`)1wkM6PYvZ2Rb(%+a_yQ4jOl*~M>__)})**Sqg#OE>j^V`zN+}Xm?P4qct
+z{v6}vd<jxI*n*s&C%#N_Fmtl@FtfH4^>DHvejeMHIaxSZx|ukcIa-QpIzM~m|9S|X
+zgPxX77S3)awicoWK%;*@SkDnhGrQ*i$n7~-)YjeE5&Okw>-6mNv~+W~b#@Zv<>Uf9
+zJI$RPUCiFvf*dUWX1o7Mf1bkS=)%MKcd7rZ8|r1LFWXdI6Ya+}V(a=YIwm?QIwm&e
+z<$3=2YjN?hanG-3i~A??GK`A}xv8%jD&3A{c2AEMKfrCdDiy6ak!!qnHHx#_n$XUj
+zvOWdwEQW0|i=cS=2sKUWhkVIJ`{AS_+l}$9TYw?f1PL+4Ao@XK@hO#9I?DfZd+sAW
+z#6nI<D{%Qnki`4qL;6Y<bkn+)<#tOMdDt7%yIqct&NIm}*B77At<ya>c?Us|iTQ=(
+zB5ERcDeYK6Qn*g7HGlgXg9K2W^Jxztm+&>1+U%8@Kz<h5E5m-8YUf+S_T+;0x3>8d
+znu#Qz#C(UIV0y}Am1={&y?4B+akW{Z%7j`|3=x!9eof^BdCJ$zkhWh+bG7!hZ7{Eu
+z)C%jZXA**j$KvHlQ8Ppy-#$Rd{c-mDm;9s%YqQ)qM#MFT(AVZ!C=Gbckip>iuNnfI
+z*IT%7PPk6o?}A099*<S$5u>3`Zff!pbE$_9RqxqORRKFYMvR3%CN<n@+=rI#^uL%u
+zazoe3M55>MloxxUbckPWSG63ua4Lqr!Yh<0z@Mj$+^aa$?A(fsau9ULQx;|0epgQD
+z@ro@`j-?(y=Qn8F<3r}LWfm*6_-05wOW7y#baGQ(OowXq_V6Bp`CtTFF9JCwvLLpy
+zQ2CtN<6asE?V)=$?|HDY&}K=oT8JLy5Kx`4QD~xX-EytySh~zd=R!7g-kKb~-9KMI
+zf_+QSMlrRLT21s2sV{fP+IE4QeguTmO2j~sJ7-32pt&@Ro%4#+kuL6bPW05}OFy}(
+z+9z5)Q({BFU^@~n;-l_I*gjEs6z@u;M1BRQi+PpCyLD8zjM<_q80d2Wka4IJ=GZ!D
+zs(4M^m^3z%Oztnl(w1fCOC?s(by3n+cQF9!E<wUJwtk{glR!YNpmD!V%_p+CAhTEl
+zT4tGwbtj6P(+ty@m!r;oen9eJXQ7IR!QV68!=-o=d~#E5Wt2k}9I+b9CwSM*i=5*#
+zu#wpjD&+<8#-9l%?THoH58>`1(j=~%iU6XUhEoDg_U_5CVZv2KeLi%_6R3K<7wW{Q
+zz;lE<C52Phikd0$6S-J0XC3hHnYf+_soW+ULkDu0DMe|0Wn_y7{)QD#flL1-(k!WG
+zauxSEuB@d(>0+z4N>?^@;bmJ$09M{Bs3+4@rJbRTYb`YKqz{!vMUoBu?ohpCA##KT
+z?)3SklU7ipyF%M|HFfJ39=(9r-^yP)1y1SWlef&(C*WET`1U*c3LP#5m-%TIj@@x@
+z3`)NqjUAdQ=5A0`3I>GPZ{zt6M^k~_SdPN`@L{MC)}F3RLbYea57iI*f7!4-+3!DZ
+zi}DyRuYmzYl9VPA1e=|B&0-^@f%<4=V{UR}ER5EAitGB~<ZZ+%%R;jWN(sTuyuzD(
+z8Q3~YofUo6$_GW54p7RKw8o;e$Z@iknwWxO-kd{us>X+~?8>J_q#(L?2afTYbK2W>
+z$9mZTg!7nOgYb>>@SjQjeEo|~X^zoOh%Qumpf{FvUO=VkP;=ajV<%Z+ZS{V4n^%BP
+zlYyz+wR+BsiC)}g*>@0Z!%Jye;mTtQ8rzurSTGO`y<i4Y?&h&J#ih-77wC>`;iDP9
+zAa#pW7uD@(C;dCcY#{^VX%<?DSh5Ed$!4o7qH?3&#BeiZb}EPQ9*vL^v6GZ5z_5R+
+z4s-O|@v^~3xSX5(Il@2Keoc@Yo`vv8X%et@sjbg$rHhLT1Vi2j=w{_?G7JIXY|dqw
+zvWsUPE0m~+9*N;jMJZ)i3{<nr_7+-1UFRI*Vez-|<k2ObO3}^E{Vt7^Q{@|3F^pr{
+zuP!z>Hp?yv5?3gPZQ4zLT<lSpmPWw`Gj%>*L$i$f>#~wqjWBN)1Cs4f#riB?xIGsK
+z)$fcp1nM<UG@ve#%F0-J)wUNH<s^=eaYZ*_kVPQbeSpil4heQNwicyzq)tp?Cd!#8
+zB4dTtqP<g$hkv^mEbwFPqz2`!(%mk4)Y;lOXTRld4|V#7P8-N}FLeJ2Ns38BuSUJv
+zcWvM`^4c@F(jtYpdM1}(y@Jw`iOt#WINC88(v?5pk`c)O&Lk8_G4L7gXyL-cZ<l9*
+z%JE|L(lXZ>n^8TIL?s?flgoD=%_$CQ8DsdC?9Me<eL#MD-rNyqum_Au;*u!3v1qUc
+zIMJXa8qR?{Ko$Nzli4x-Kn7XG#YsuyeyIBKQPaMdi^?e3f$_vN7jH>g!qs&nB6Ale
+z=h*ykA90Va!}9R|k&B=$nDy>x{oV{~Q<C&RaUB`4D<t{ME6^%A-pXAOQ-&9ZI6rDx
+zSU@FY!!!FQs|g+`-P+!YwqL-zBZ^Iu%EbcJIgV%1^xSENXVEM|iqdM9Cn;z7=bIsW
+z5*jO?PiyX3(_&FjSxW-kE^g@zr>NKLGi2MVh6YsYTF>kjHDq@+)(x+&06#eEPR|)L
+zQ(jlMP{^CZekAa1G#B=CxK?r~`ie~e3|8`R=F7nS$QW_(9v{&-Zy<9?E^0KNk+Lj)
+z=`EOj>FVbIKu7wP*1+(?^*Okm&M%4;N@+-*3RxaQSnddCPeXMSJUf+`x_HAhr_y?2
+zMv_JW@ml)6jvqt{B>@$@PyC18Rub<tt4~$tLh%j@1;}oNl<0Rklo)b1kBV?g-?m`7
+zupgAc_^KM%d5b#i&aiRcv@mcOd(T_3T(C~+8!Kil8OYar#FxzRWX`^_PM;mX)>DnH
+zGL|!*<>lkT7A0S8H`QU>r-HIfj4$1-sZ}nZQxtg&pR4YZDH_;nu!^ma8gGwO>`mZb
+zdSyi-s<eFhT(WpOQ?>fys=uWpY}X{~!hZFaE><(7Jn(!J#CKi7p;_x%r|zT2@WTgP
+zf-M(&@E^esLg?Q~_Rd_up=DWQX6=E@9#M)BXLVG5%yFe+{KllJDoD_<8l&#wyfzpI
+zeA@A?$#!1ogKS}XLYI9Z+C<q5!?BsGd)Wz9mLI2H_Jyjtw<xUe)PGu=XPtQ4zR0jE
+z@;c6Qlg-Z+3bo4T)^TU;KK~vW$G-d0a<1pmXZ)36&^rtgZl*dEFAz7|-avbzZ{{$Y
+z<FBbAodH~rG^!_EmJjDR4xdJ?uMv!R9wT%02l{xcXW-sb%h!@c2W#c$EO2SpDb8}1
+z3dIka44SX0Aue116rcY{FJ+f`Lt)%rL^m&E&6v7I-zoJtfVvQ2EUnuY%;dkuxh_Jp
+z<3q6OrjYHAbDddobbML~NpFe`XXN$28_y<8$ZD`&Noh)jT89igd`>WWD81FM$lMV#
+z7FNTvGsH8DOXb~915mR#eX;VXNA#CvJO^&J67}Ly{-$L($B?9+l{ir`{Zim$^bfpT
+z>Ab7uZALc34f2@GBwKC{ZO*HglW=RsnW^t1=3K@mNNqSnXB51{V*FWb<ZitWT$HsE
+z_Jr1{-vA+OiVgIk9f1-R6Jl1Fw8NYR)bD(M#8rzg3M7bK)kiWvT_Mwjbe+=jG~vHS
+zwYMGXS2Fi_-!W@(QIS9c@f&U1-wYxN?L=BXq5ALA+vrM&(e;jveu#PF<G|2Pc%N^j
+z5fGvr{uQMpx>PBt0Y`w(IMi^CAJZLbNO?uwx;@zPdXNB8LAmd+50AM=<#5V?)sjpj
+zmOF{GB5|p1l7DTgzxEkz3pfF;Y&Tswe9AF2izdr4lCg@Ra9II8(>olG9wU@?g#1<i
+zuVyHr58OmpNkMm+$&;HWO;XOqj_f5zXKa3Oj{UWwpJ#0E4ALgP!Ca?E2#XHM26_>%
+z^p+m9LDolqK~Cw4nsl7NK6~F_Hgj23&duF+aPx3Ac67dUMc_$zqzN1ID3RoS1tCSo
+z4W?<DY6E|3!nN7Wm9{iX`VETle2!-rt}2}E1W*ZBMgPI~|B43h#Zub!a`)6~s8$!^
+z!}Y!a*4}}R%=>nITlJ#_QxyGfo!B^TPg|{z2>_*IqSMk%a;k1-o0i=1hG{Xs2@d*X
+z@9k@Te|aXG=B9O!E(7b_ZcyB5Z>e#!G=%xWJLYUlr!zjhxDX+jd1o~Y6`*QzXntt@
+z>wqrDbnPF0jTBn77ew9)x#Hm@yE%$|h}Dh^sT;72DK_7amo~W}Q4v=&u;P@2PNVsF
+z-Gj5*x^SGVUEw{lkl~K6y8aZ5^)^h&kY+>iQHtC9PH(RSNJX3&*|c*Xxoc+?>0WpR
+z_LWRKrNGZqClwj`864(9W<QoGfa~HJ4KIm$jj>8Qy1Hs_wy60RU?*6u@1xMhPo=@d
+zg3Sv~8Dq$;Y1knfbI9Lu&K77p`SLlJjD8%+8tCxEOVCG?+vX#M@Iw@?Lym44<Ri~f
+zDt!~%cnT|n1ASg^HM}>j+^x|6n1D2ne*CR30%x73spR;5nzPj;?96NP6@gH>Jw=J`
+zAYhp7c-;Hjj-~I1(*^->vRIq;O#fYdS7*{4S4BF%F&ioZV&*<u2$)W92?j}CK+U_k
+zc3D9CDKXi}@WA7wum>e?!A?M&M0^?s6#eb}D%otU2MUhZBqrtpyziwQ03KBA>-b^#
+zcRyLJ>PR{C-aoyz0fY3O)q@uQogRgWjFI%CgfYphaH|ov=klApiSnfRk9d%Mm7|jz
+z)YTO>iQrRE6g$thSa_{DT%EeS>KV!c?+Hr7P(|o`MNGB<<xzD91&_PmP_BOYzAi6~
+zB7fx2y0+*dzY)Zt+N4%=Kn>ZhpKEXuzVrwJBbddiO)nwZ&$`Qnn?+B>lW>`o5+U>f
+zhIrjAx@R1U{RVY|$l{Ae@-pvi0DvYsgt3>cApu01sMyyynq@}9i{{C0TS@`%VFY9u
+za`t@ub9l}29CE8(|5hI!8o$Cjc6M=KraNc11e@A$JMt!gx~V;r@pFQ4VNvS(q3{5i
+zRb0#c*XHt_S{GwO#2_7ldoFvQH)MRP6isyso4q~nd5AF+MFjCxO*LiG?$*Ow8Q{{<
+zJBG^<_q?p&0yQ@Nn_>LzhF0>*2R-|c=4RgIG)W@~TA^)r)lACOB3ERN`P<g0bU6z#
+zBHX*e4#|;i0jN$M8f=75`Wxlt3M3~1S8&thdT-V8od!K>G|IvElU8`1H>U|?kD&@&
+z3LXtj>W%enBasp6<V?>D0}U?3xs8a&*jFWfs~G!rIVk*PxSwMd{t6n_hiC*GGj=oY
+z3(56(bJm;3G}9FkJVAds{7xyUzPH`CnCEpmOl%oG3y&pu09}Ehr#z;1QY`M%UVH%O
+z`&SAG;iB(xRzxB;k3ae3s%`N@uWlpUKbSk;bPve(Kdkn$32E^rgNnq-`3*Izf)`Kh
+zP{XGFK)hr~655BgxkT~bRk&1P>4<`GWt#D!J_g;@slqj(gif^GxbLo)9V{?=Sn;N(
+zWQ5(CKcaQ5WrYVIcCi2`zdT>u7+(00__Le?aSm748-gqhrcjFz;E)Zx&R2)Zol=yC
+z@oW1L;V|Zo(28~jIg$C*Ek?N#SIuGU{<wKR6%WW2!`s3Y?f3hmAt;zf+giq(FG-!R
+z?)SBF(2I?kpICgPYT4-?niYz7kGa$9<6^aj2eGL1YHm3R6&2t8;)lhU1|&a0_rQM6
+zJLkCKRZoF++>}<(0Q;9v+aLs|Md`(R>I{YFbBnUT>&Xs$dhJ^e3Z6-FIf3Z|>?$g|
+z)cHCr-whH4rGXg+p$i_@^MPw%(*8dX|Az#IG?S`9Z+%-lG=Kvs-3VBrJ36-TrP93;
+zF3lQF*?Olb&qiBcCXZ5Y%U9*CBV4(10ArRN%Z)Q7tW-Pjn1h9&%XkWqusdWEpQx{I
+zYd289qNB!5q?dDwo%J}|pzN=W8XTw!CYI0?^S)ch2P>f7U*+tZcOSjqVtah^FNFUs
+zBTU!{c1K3WSWypHS&&$%G>VumyJGvWYw1kp!vXMi;qru726;vWkg@XLwO}|i7`s?@
+zp)seV`YF&*4cxFYS4q*iP>hF67R8w$!M%&`xmas<UelA1WZDrX%2l4va~VDz3A3W@
+zO(<p~Il7i*IK?HTA~&5?QIUqW{#%BNDtY1BGKT2hN}q4Q<_67Qwb_i6V~P<gEuI|?
+z41)r6Ww?IEFObz#3Zx6XLvB~l4Htux^`S;p>28=Vqg1}dnuh%pFe2iqG40H1Ws0>`
+z9KZjApVat@Sa+<q3ShuHpHBIC9~^^NnlY%{%N9SG=gHr9oA`i}aovi$)IFGF5_>5N
+zWp4fdb%a%Rf^NT5gJoe!Ep1z6$lFnkSA(-0A3C*yFLx#s&$kztQ+nXOP%l0T<rLSO
+zl&@;~6aJ!f{Gdgxi6r1>d-qsNA9OeUHefPTu#05Kw+SkEmL#>F0+QkvG4k7VVP}uR
+zNLI|H2<F2G5of`j11pKFZ53T{Yl+M26(z?%1dE&0tBo-<^Fi54g_7b(k(zs%%PL4^
+z7?<QJtyFysVB08P^=&6p=;6xRm6v@oo;hp^y?{_IA2uCcX{up`zh}-dLgM9K#?H?o
+zK7I!^=u|Q-ZN-Mm#^w^bP|urtkm}N-1DtJ7pNowiZR8mgl4%8T6`<65?8nlxlN2zF
+z1ZU39#{sI~Qzu>srm7w;Mk&GG!qZkoog@%2M>H(0W=B3Q!-toGRc|mf@fqn^Z0CIU
+zT>-x%N_4q{Jo-ngip-{?B^wro4%aVyvv$k+QIN=<ZmmTVgz9kYvuJRvAb(c9N=I#@
+zdq@z)uTI6gOLGKpUtTdb^LEm$`to<><Bou?Gt_r%Y<h3kcFkdrB8D%sexCnRg#VXd
+zwl`&~_UeJ|jv6e=XF_riVflqq1--Rd>7(nPwCT>VP?WcuvcKtND6e^R&S_oW(O5x2
+z^%v2QsDrz5`y<I$quqDX@VmY!=X+M<;uM4vi3&cT>KqbQhOtOpJ)h$G_P$VJ#PMZk
+z?2sJYTr!;F5(9T64n`HFK?g6VxMG_2>oHZd#!br^s+e27w;%hymQ8r)X>jOYK6wrO
+zsKa1~sBmf_2T2hZv~<oV7L@7Uxo2MfUOZwqsxw}&m60Tm9OH)lA&$n_+K5!`br%;(
+z$usGNUd1;;##c}xgT01PK#O@>fM{K0UDMDmH?i-hf8CFBTXY_yxn8i;yG|462S;-g
+zV*Z!kZ(IbnPuZ$VC5(dv$`ChtIvG)yOW%G3D-<I9j-w{}xennv5v{f!#T~D~Fp;eo
+zB0%+;sI#{X%h#sOj5p9Snk~y64@sLLe0Gl&@M>lVP#&1Fiyct`7(jWO(5_f-><?xI
+zQo8yMUq&zY;v5RDVJM7b4Dm-K$S=|Itwy3|%pX3vacArNs{(V-ZfdO8QI0-_)E}x?
+z`Coqgnl#Q}$3+u6Iue9={hAZi1`>%t3QpSV-^i4*J~IoXPiiAOwIzgGS70eWnWU=T
+z^jR;uDEdJcxj9!+s)W|f0*N;L#$bA&e|yxa+^Rv@?GO)NJkJNb7G@IQK*Rmhf|wm5
+z$}SqLTDsWFXI(2o9sDaI{-bx+R@rZPIh3+XL#I_fJ6rVWy0az0+vCaB(ed4w4StWS
+z;P+XZgC8&-`)*=I8#{jBUHRRiYZr{J3B7Cm<xa7zMtirdp*V1W<+fSGBKcT#VFDt?
+z;o>uWgA(}L?t(SUVoRr`^vh@w#<L2(H|Nc!?>KbWJ^i)E+Yb7d3jQ~|rX0$(uP<ym
+zzJl5k0Xw*MOqctw$$<Su916dFqCrhy0p&2S(1dM3ySs9J@`>~zw!(Nz1>ch@4K{Fl
+zXuYNlQc{jwcZ!o5N*6hIc~Tvh!V;i9T}vbgt-$FsjhE=%ymDO%-pAm}n18Om=cZha
+zg!t6k5*jLsT;KKe{t*zOtm4=a7d~tRGkN2{GIcN3>+f0gc$=4dddSY~$jDs*B3VhF
+zTtO*;(FCCC(oeF>2L()E`A0^8NR`DzofBxT^_KT1DRYHqBNp2Y?PRKiVi4<?OeNcK
+zxHQ<iu8$mZfy(TXH?mR(UBp|eU%8KGzwhGq9nQ!8bK#}#BTau&I2oioWBmUX5QW4S
+zZVxk+namp>d?8CkW{2ZyGVTBoR4Oj(lQ&Fc9Aiy1hs~B>&G&ZWDf!z??v)6`Y%k>q
+zZ+te&#ZS{=gIhdL^Ixe$X@d}2g9TmNM=!fG=ir2O2^zkGtN2Xkq(yQ}-<Ii9n54=f
+zD={_#{b_i)qsc?blaELM%75@RDxnW))BJI}{>cS(TbczUZ%bMBL%5FRXQj8FCkMY_
+zZ$s+wv~?-z*b7i^5HwSWsP9mhb)*t<D>g95iRco@W;#S&rGIp62RAEFlTQv*E$N>*
+zZ`Zzpi%S(co3k9nO!cd`)BAoxhaIi<T_5-xP~T=Z?*0eh`Jj9shLOC2DN_Iqkp9cu
+zAAtWuK-|&DjAeAZ?tPle_!<u#+SQ92SB5M%`H&6sUPpH?<6Y3H-Y3@D6I0DDwBQB*
+z_w9HCX!vW1ZtbZbxA+I!6S)8+qu=}Tn}X7sP7gkyJpQ;M&eWc%rDY0m!St$RswYMn
+z9TLRPX_Hj^7IwIu(m)+JXmUuiyBBfB8>s%TCYqIk7&4h?e14!I6Lbz|<E288@2;`?
+zj4aONO+{Q4fp#l5w{}9Cf=>I;hx{vA!(BYKGkEk`)$U%6eX8!Q5|@*mj|iS9?!fWS
+zZA-TN32o@U1&wy{?9i)+O4$$wO2XCWM%qe(y%(<iiQ@A?4wo)WpJWFRe)fjp6kUOe
+zjO@f%Llflqw~dw|H@i0`*2WwYAkd;O1S=};Sd-v(y0OXz7RDtfIF|^*n;EM|Gtz^8
+zi$EQ2i%2>h3#-nW&5id+W}=THmH%ct18<K*b$wbZ<T8A}uYnlnaAs%IMYuHi+wj|0
+z$5vL8K*w=ff+WXp;H2M%zK(l5yWYQ_8xiR_5U<g;<tnHs#y+S#(?0}bQOC>W>qWPK
+zqwDO?70S?(CpMgc>|Z2*m9`(o??lerI-jKF<s(iQqqVcXiSDaMd2Bws5l3@z_fu3a
+zRRyD?&mw}3e0kX9V5@45ce(aeBX-9qCW5BrHEIyG+x?o5e6E)cWHw1<?A8lEA5)L`
+zoM9`pJg(E4P)k?Q>YV(!t%Ga+`g}$AY%jNUu+QK2qN~l&$2Sf98Cx^633B{*r5wKx
+zcGL)QO+SiQ#MYuExUR%0h<<u<WOFyd*f1FgU1+Gvcd0bM+B$3sPuvX{O}PpwUi(a;
+zDIabqZ#CD9a={){y*T?pnJEHmQe2tFqHFzAt16s{rO=x)y;|UIq0Yc`nvSN#CL#8h
+zgU|5f60i_#ng@X!(ZKrgnO&Y{O2>SCnYQ_1aRzu4`!1O;$y_@HKnl&*+xy9_AMwAt
+z*yS<r23w5M6UX#M;`FIH#JuM9W`Sj}1ooMUK~3pvkZcb^wkhrs*7&B%+6HA@gHTVk
+Ug!88!e-ELH33Bx<O(azO4@wr<g8%>k
+
+literal 0
+HcmV?d00001
+
+diff --git a/lib/whatsmiau/testdata/sound-sticker.webp b/lib/whatsmiau/testdata/sound-sticker.webp
+new file mode 100644
+index 0000000000000000000000000000000000000000..8c15b0a0f06aa6c2581cf2b2bc115b501a050b52
+GIT binary patch
+literal 7684
+zcmWIYbaVS7%fJxs>J$(bU=hK^z`!5`#QzyV$kET!mkq=N0tO(@*X;`vkP8M76)8YA
+zP@lpbp!fwRhPjMd3``76c3Y!X2B@nlFIptf!SFz=Gc)gDd7_}JLp8&f_f5K6&b`WF
+zSTC^SfZnnNTpzi6n26vm;}q|FR54GT5K(>aR(h!^LwH9_f_QKMYenlZ#!)V*q2b55
+z>#q1af?-`T@B6kzC-1**eG{jA`lyb$Tm)mBVqrt9uY>3#aS7HdSCF{ke;FA5{lCyF
+zps4^%F<$k%R{#IMj`{z83;zFq9@x*!|08{Tuh8O@?}dxqdZkP<E}~OCM?Nq-VgV;S
+zTm+B*_xi*c$-a})H@ln_Hu1S=Oe}SwXUj9AS+CY^Pi(vv92>grje*sv>{Z)tq-FNB
+zbFSIY0JL#5?T?UbG@ABD)BZ@UGe*<?Xxbl5`ve-9qivqi_Wm&ISd5nYqvif+xj$O&
+rkM?y(){xO?xj$O&kCywR<^E{7KU(f%%>|=<-O;}8XkT}@&usw!>bM~>
+
+literal 0
+HcmV?d00001
+
+diff --git a/server/controllers/message_more.go b/server/controllers/message_more.go
+index 2529fb0..2b53138 100644
+--- a/server/controllers/message_more.go
++++ b/server/controllers/message_more.go
+@@ -203,6 +203,7 @@ func (s *Message) SendSticker(ctx echo.Context) error {
+ 	res, err := s.whatsmiau.SendSticker(c, &whatsmiau.SendStickerRequest{
+ 		InstanceID:       request.InstanceID,
+ 		StickerURL:       request.Sticker,
++		Audio:            request.Audio,
+ 		RemoteJID:        jid,
+ 		Quote:            quote,
+ 		MentionsEveryOne: request.MentionsEveryOne,
+diff --git a/server/dto/message_more.go b/server/dto/message_more.go
+index df1e628..7660e92 100644
+--- a/server/dto/message_more.go
++++ b/server/dto/message_more.go
+@@ -27,6 +27,7 @@ type SendPtvResponse struct {
+ // --- sendSticker ---
+ 
+ type SendStickerRequest struct {
++	Audio             string                `json:"audio,omitempty"` // Optional Ogg/Opus data URI for a sound sticker.
+ 	InstanceID        string                `param:"instance" swaggerignore:"true"`
+ 	Number            string                `json:"number,omitempty" validate:"required"`
+ 	Sticker           string                `json:"sticker,omitempty" validate:"required"`

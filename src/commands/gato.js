@@ -3,7 +3,7 @@ import { sendImage, sendReply } from '../services/evolutionApi.js';
 
 const gatoCommand = async (message, instance) => {
     try {
-        const response = await axios.get('https://api.thecatapi.com/v1/images/search');
+        const response = await axios.get('https://api.thecatapi.com/v1/images/search', { timeout: 10000 });
         const catImageUrl = response.data[0].url;
 
         await sendImage(

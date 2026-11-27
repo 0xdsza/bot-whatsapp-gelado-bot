@@ -7,6 +7,10 @@ dotenv.config();
 const ai = new GoogleGenAI({ apiKey: process.env.GOOGLE_API_KEY });
 
 const chatCommand = async (message, instance) => {
+    if (!process.env.GOOGLE_API_KEY) {
+        await sendReply(instance,message.key.remoteJid,'O comando de IA ainda não foi configurado pelo dono do bot.',message.key.id);
+        return;
+    }
     try {
         // Pega o conteúdo da mensagem
         const messageContent = message.message?.conversation || 

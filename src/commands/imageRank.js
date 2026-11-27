@@ -3,7 +3,7 @@ import { getLeaderboard } from '../services/imageRankService.js';
 
 const imageRankCommand = async (message, instance) => {
     try {
-        const result = await getLeaderboard();
+        const result = await getLeaderboard(message.key.remoteJid);
         
         if (typeof result === 'string') {
             // Old format or empty

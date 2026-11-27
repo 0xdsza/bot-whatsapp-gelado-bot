@@ -21,7 +21,7 @@ const dueldadoCommand = async (message, instance, args) => {
 
         if (args && args[0] === 'aceitar') {
             const accepterChoice = args[1];
-            const result = await acceptDuel(remoteJid, challengerNumber, accepterChoice);
+            const result = await acceptDuel(remoteJid, challengerNumber, accepterChoice, 'dice');
 
             if (typeof result === 'string') {
                 await sendReply(instance, remoteJid, result, message.key.id);

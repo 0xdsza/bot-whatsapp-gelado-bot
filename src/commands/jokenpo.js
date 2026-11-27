@@ -21,7 +21,7 @@ const jokenpoCommand = async (message, instance, args) => {
 
         if (args && args[0] === 'aceitar') {
             const accepterChoice = args[1]?.toLowerCase();
-            const result = await acceptDuel(remoteJid, challengerNumber, accepterChoice);
+            const result = await acceptDuel(remoteJid, challengerNumber, accepterChoice, 'jokenpo');
 
             if (typeof result === 'string') {
                 await sendReply(instance, remoteJid, result, message.key.id);

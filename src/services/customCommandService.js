@@ -1,11 +1,14 @@
 import fs from 'fs/promises';
 import path from 'path';
 import { fileURLToPath } from 'url';
+import { dataDir, atomicJson } from './storage.js';
+import { startFlow, getFlow, cancelFlow } from './flowService.js';
+import { isOwner } from './permissions.js';
 import { sendReply, downloadMedia } from './evolutionApi.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const DB_PATH = path.join(__dirname, '../data/customCommands.json');
+const DB_PATH = path.join(dataDir, 'customCommands.json');
 
 // Cache em memória para evitar ler disco toda hora
 let commandsCache = null;
@@ -24,6 +27,7 @@ const loadCommands = async () => {
         const data = await fs.readFile(DB_PATH, 'utf8');
         commandsCache = JSON.parse(data);
     } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
         // Se arquivo não existe, cria vazio
         commandsCache = {};
         await saveCommandsToDisk();
@@ -34,28 +38,20 @@ const loadCommands = async () => {
 /**
  * Salva os comandos no disco
  */
-const saveCommandsToDisk = async () => {
-    try {
-        await fs.writeFile(DB_PATH, JSON.stringify(commandsCache, null, 2));
-    } catch (error) {
-        console.error('Erro ao salvar comandos:', error);
-    }
-};
+const saveCommandsToDisk = async () => atomicJson(DB_PATH, commandsCache);
 
 /**
  * Inicia o processo de criação de um comando
  */
-export const startCreation = (remoteJid, commandName) => {
-    activeCreations[remoteJid] = commandName.toLowerCase();
-};
+export const startCreation = (message, commandName) => startFlow('make', message, { commandName: commandName.toLowerCase() });
 
 /**
  * Verifica se o usuário está criando um comando e processa o conteúdo
  */
 export const handleCreationStep = async (instance, remoteJid, message, messageId) => {
-    const commandName = activeCreations[remoteJid];
+    const commandName = getFlow('make', message)?.commandName;
     
-    if (!commandName) return false; // Não está criando nada
+    if (!commandName || !isOwner(message)) return false; // Não está criando nada
 
     try {
         // Carrega comandos existentes
@@ -71,14 +67,16 @@ export const handleCreationStep = async (instance, remoteJid, message, messageId
                 if (!mediaData || !mediaData.base64) {
                     throw new Error('Falha ao baixar sticker');
                 }
-                // Salva apenas o base64 puro
+                if ((message.message.stickerMessage.hasAudio || mediaData.hasAudio) && !mediaData.audio) throw new Error('O áudio não ficou disponível. Reenvie a figurinha com som.');
+                // Preserva a figurinha e o áudio como uma única resposta.
                 commandData = {
                     type: 'sticker',
-                    content: mediaData.base64 
+                    content: mediaData.base64,
+                    ...(mediaData.audio ? {audio:mediaData.audio} : {})
                 };
             } catch (err) {
                 console.error('Erro ao baixar sticker para custom command:', err);
-                await sendReply(instance, remoteJid, '❌ Erro ao salvar o sticker. Tente novamente.', messageId);
+                await sendReply(instance, remoteJid, '❌ Não consegui salvar a figurinha completa. Reenvie a figurinha; o áudio também será preservado.', messageId);
                 return true; 
             }
         } else {
@@ -102,7 +100,7 @@ export const handleCreationStep = async (instance, remoteJid, message, messageId
         await saveCommandsToDisk();
 
         // Limpa o estado
-        delete activeCreations[remoteJid];
+        cancelFlow(message);
 
         await sendReply(
             instance,
@@ -122,7 +120,7 @@ export const handleCreationStep = async (instance, remoteJid, message, messageId
  */
 export const getCustomCommand = async (commandName) => {
     await loadCommands();
-    return commandsCache[commandName.toLowerCase()];
+    return Object.hasOwn(commandsCache,commandName.toLowerCase()) ? commandsCache[commandName.toLowerCase()] : null;
 };
 
 /**

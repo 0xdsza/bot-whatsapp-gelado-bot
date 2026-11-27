@@ -1,3 +1,4 @@
+import {recordCommandActivity} from './services/activityService.js';
 import express from 'express';
 import dotenv from 'dotenv';
 import handleCommand from './commands/index.js';
@@ -6,10 +7,22 @@ import { handleCreationStep } from './services/customCommandService.js';
 import { handleCronStep } from './services/cronService.js';
 import { handleImageRegistrationStep, handleReaction } from './services/imageRankService.js';
 
+import { installErrorLog } from './services/loggingService.js';
+import { mountAdmin } from './services/adminService.js';
+import { startCommunityTimers } from './services/communityService.js';
+import { startMonitoring } from './services/monitorService.js';
+import { startBackups } from './services/backupService.js';
+import { startScheduler } from './services/cronService.js';
+import { serialWork } from './services/storage.js';
+import { rememberGroup, groupAllows, hasIncoming, claimIncoming, allowRate, commandRateKey, shouldWarnRate, actorId, recordEvent } from './services/operationsService.js';
+import { cacheIncomingMedia } from './services/mediaService.js';
+import { getFlow, cancelFlow } from './services/flowService.js';
+
 dotenv.config();
+installErrorLog();
 
 const app = express();
-const webhookPayloadLimit = process.env.WEBHOOK_PAYLOAD_LIMIT || '1gb';
+const webhookPayloadLimit = process.env.WEBHOOK_PAYLOAD_LIMIT || '25mb';
 // Mantemos parser global bem pequeno para rotas comuns,
 // mas pulamos no /webhook para evitar PayloadTooLarge antes do parser dedicado.
 const defaultJsonParser = express.json({ limit: '1mb' });
@@ -26,6 +39,7 @@ app.use((req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
+mountAdmin(app);
 
 
 const unwrapMessageContent = (messageNode) => {
@@ -183,150 +197,84 @@ const webhookParsers = [
     express.urlencoded({ limit: webhookPayloadLimit, extended: true })
 ];
 
-// Webhook para receber mensagens do Evolution API
-app.post('/webhook', webhookParsers, async (req, res) => {
-    try {
-        const { event, instance, data } = req.body;
-
-        console.log('📨 Webhook recebido:', event);
-        
-        // Log completo para eventos de reação (debug)
-        if (event && event.includes('reaction')) {
-            console.log('🎯 EVENTO DE REAÇÃO DETECTADO!');
-            console.log('Full webhook body:', JSON.stringify(req.body, null, 2));
-        }
-
-        // Responde rapidamente ao Evolution API
-        res.status(200).json({ received: true });
-
-        // Handle Reactions
-        if (event === 'messages.reaction') {
-            console.log('🎯 Reação recebida! Event data:', JSON.stringify(data, null, 2));
-            await handleReaction(data, instance);
-            return;
-        }
-
-        // Processa mensagens recebidas (suporta variações de evento/payload)
-        const message = normalizeIncomingMessage(data) || normalizeIncomingMessage(req.body) || extractCommandFromChatUpdates(data);
-        if (!message) {
-            if (!nonMessageEvents.has(event)) {
-                console.log('ℹ️ Evento sem payload de mensagem compatível. Event:', event, 'Chaves data:', Object.keys(data || {}), 'Chaves body:', Object.keys(req.body || {}), 'Tipo data[0]:', typeof data?.[0]);
-            }
-            return;
-        }
-
-        if (event !== 'messages.upsert' && event !== 'send.message') {
-            console.log(`ℹ️ Evento ${event} continha mensagem e será processado.`);
-        }
-
-        // Check if it's a reaction
-        const unwrappedMessage = unwrapMessageContent(message.message);
-        const reactionMessage = unwrappedMessage?.reactionMessage;
-        if (message.messageType === 'reactionMessage' || reactionMessage) {
-            console.log('🎯 REAÇÃO DETECTADA!');
-            const reactionData = {
-                key: message.key,
-                message: {
-                    reaction: {
-                        key: reactionMessage?.key,
-                        text: reactionMessage?.text
-                    }
-                }
-            };
-            await handleReaction(reactionData, instance);
-            return;
-        }
-
-        // Ignora mensagens do próprio bot
-        // if (message.key.fromMe) return;
-
-        // Ignora mensagens de status
-        const remoteJid = message?.key?.remoteJid;
-        if (!remoteJid) {
-            console.log('ℹ️ Mensagem sem remoteJid, ignorando.');
-            return;
-        }
-
-        if (remoteJid === 'status@broadcast') return;
-
-        // Verifica se é um grupo (remoteJid termina com @g.us)
-        const isGroup = remoteJid.endsWith('@g.us');
-
-        if (!isGroup) {
-            console.log('Mensagem ignorada: não é de um grupo');
-            return;
-        }
-
-        // Pega o conteúdo da mensagem
-        const messageContent = getMessageText(message.message).trim();
-
-        console.log('Mensagem recebida:', messageContent);
-        console.log('De:', remoteJid);
-
-        // Verifica se o usuário está criando um comando personalizado
-        const isCreating = await handleCreationStep(
-            instance,
-            remoteJid,
-            message,
-            message.key.id
-        );
-
-        if (isCreating) return;
-
-        // Verifica se o usuário está configurando um cron
-        const isCronSetup = await handleCronStep(
-            instance,
-            remoteJid,
-            message,
-            message.key.id
-        );
-
-        if (isCronSetup) return;
-
-        // Verifica se o usuário está registrando imagem
-        const isRegistering = await handleImageRegistrationStep(
-            instance,
-            remoteJid,
-            message,
-            message.key.id
-        );
-
-        if (isRegistering) return;
-
-        // Verifica se é um comando (começa com !)
-        if (messageContent.startsWith('!')) {
-            const comando = messageContent
-                .slice(1)
-                .trim()
-                .toLowerCase();
-
-            if (!comando) {
-                console.log('Comando vazio recebido após o prefixo "!", ignorando.');
-                return;
-            }
-
-            console.log('Comando detectado:', comando);
-
-            await handleCommand(message, comando, instance);
-        }
-
-        // Verifica se o bot foi mencionado
-        //const mentions = message.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
-        //const botNumber = process.env.BOT_NUMBER; // Número do bot no formato 5511999999999
-
-        //if (mentions.includes(`${botNumber}@s.whatsapp.net`)) {
-         //   await sendReply(
-         //       instance,
-          //      message.key.remoteJid,
-          //      "Desculpe, não comerei seu fundo",
-           //     message.key.id
-           // );
-        //}
-
-    } catch (error) {
-        console.error('Erro ao processar webhook:', error);
-    }
+// A confirmação HTTP ocorre após inserir o trabalho na fila local.
+app.post('/webhook', (req, res, next) => {
+    if (process.env.WEBHOOK_SECRET && req.get('x-webhook-secret') !== process.env.WEBHOOK_SECRET) return res.status(401).json({ error: 'unauthorized' });
+    next();
+}, webhookParsers, (req, res) => {
+    const body = req.body;
+    if (!body || typeof body !== 'object') return res.sendStatus(400);
+    const event = String(body.event || '').toLowerCase();
+    const instance = process.env.EVOLUTION_INSTANCE || 'general';
+    if (body.instance && body.instance !== instance) return res.json({ received:true,ignored:true });
+    if (event !== 'messages.upsert' && event !== 'messages.reaction') return res.json({received:true,ignored:true});
+    const messages = Array.isArray(body.data) ? body.data.map(normalizeIncomingMessage).filter(Boolean) : [normalizeIncomingMessage(body.data) || normalizeIncomingMessage(body)].filter(Boolean);
+    if (!messages.length) return res.json({received:true});
+    const receivedAt=Date.now();
+    for(const message of messages)message.receivedAt=receivedAt;
+    const work = serialWork(async () => {
+        for (const message of messages) await processMessage(message, instance);
+    });
+    work.catch(async error => {
+        console.error('Falha no processamento:', error.message);
+        await recordEvent('error','Falha ao processar uma mensagem.');
+    });
+    res.json({received:true});
 });
+
+export async function processMessage(message, instance) {
+    const remoteJid=message.key?.remoteJid;
+    if (!remoteJid?.endsWith('@g.us')) return;
+    const contentNode=unwrapMessageContent(message.message);
+    const incomingText=getMessageText(contentNode).trim();
+    // WhatsMiau pode emitir primeiro um envelope unknown vazio e, depois,
+    // o conteúdo descriptografado com o MESMO ID. O envelope não é mensagem processada.
+    const actionable = incomingText || contentNode.reactionMessage?.key?.id || contentNode.reaction?.key?.id ||
+        contentNode.imageMessage || contentNode.videoMessage || contentNode.stickerMessage ||
+        contentNode.documentMessage || contentNode.audioMessage;
+    if (!actionable) return;
+    await rememberGroup(remoteJid);
+    const incomingCommand=incomingText.startsWith('!')?incomingText.slice(1).trim().split(/\s+/)[0].toLowerCase():null;
+    const trace=async reason=>{
+        if (!incomingCommand || !/^[a-z0-9_-]{1,30}$/.test(incomingCommand)) return;
+        console.log('Comando:',JSON.stringify({command:incomingCommand,group:remoteJid,fromMe:message.key.fromMe===true,hasActor:!!actorId(message),reason}));
+        await recordEvent('info',`!${incomingCommand} — ${reason} — ${remoteJid}`);
+    };
+    if (!(await groupAllows(remoteJid))) {await trace('grupo pausado');return;}
+    if (await hasIncoming(instance,message)) {await trace('mensagem duplicada');return;}
+    message.message=unwrapMessageContent(message.message);
+    await cacheIncomingMedia(message);
+    const reaction=message.message?.reactionMessage || message.message?.reaction;
+    if (reaction) {
+        if (!(await claimIncoming(instance,message))) return;
+        if (!(await groupAllows(remoteJid,'random'))) return;
+        await handleReaction({key:message.key,message:{reaction}},instance);
+        return;
+    }
+    const content=getMessageText(message.message).trim();
+    const command=content.startsWith('!')?content.slice(1).trim().split(/\s+/)[0].toLowerCase():null;
+    if (command && !(await groupAllows(remoteJid,command))) {await trace('comando desativado no grupo');return;}
+    if (command && !(await allowRate(remoteJid,actorId(message),Date.now(),commandRateKey(command,content.slice(1).trim().split(/\s+/).slice(1))))) {
+        await trace(actorId(message)?'limite de comandos':'remetente não identificado');
+        if (actorId(message) && shouldWarnRate(remoteJid)) await sendReply(instance,remoteJid,'⏳ Muitos comandos em sequência. Aguarde alguns segundos e tente novamente.',message.key.id);
+        return;
+    }
+    if (!(await claimIncoming(instance,message))) {await trace('mensagem duplicada');return;}
+    if (command==='cancelar') {cancelFlow(message);await sendReply(instance,remoteJid,'Configuração cancelada.',message.key.id);return;}
+    // Conteúdo de mídia pode completar um fluxo; texto comum não gera resposta.
+    if (command) {
+        const startedAt=Date.now();
+        await trace('processando');
+        try{await handleCommand(message,content.slice(1).trim(),instance);}
+        finally{await recordCommandActivity(remoteJid,command,{startedAt,receivedAt:message.receivedAt||startedAt,sourceAt:Number(message.messageTimestamp)*1000});}
+        await trace('processamento concluído');
+        return;
+    }
+    for (const type of ['make','cron','register']) if (getFlow(type,message) && !(await groupAllows(remoteJid,type))) {cancelFlow(message);return;}
+    if (await handleCreationStep(instance,remoteJid,message,message.key.id)) return;
+    if (await handleCronStep(instance,remoteJid,message,message.key.id)) return;
+    await handleImageRegistrationStep(instance,remoteJid,message,message.key.id);
+}
 
 app.use((error, req, res, next) => {
     if (error?.type === 'entity.too.large' || error?.status === 413) {
@@ -341,11 +289,13 @@ app.use((error, req, res, next) => {
     return next(error);
 });
 
-// Inicia o servidor
-app.listen(PORT, () => {
-    console.log(`🚀 Servidor rodando na porta ${PORT}`);
-    console.log(`📱 Webhook disponível em: http://localhost:${PORT}/webhook`);
-    console.log(`💚 Health check: http://localhost:${PORT}/health`);
-});
-
+export async function startServer() {
+    await startBackups();
+    await startScheduler();
+    startMonitoring();
+    startCommunityTimers();
+    const server=app.listen(PORT,()=>console.log(`Gelado Bot online na porta ${PORT}`));
+    return server;
+}
+if (process.env.BOT_NO_LISTEN !== 'true') startServer().catch(error=>{console.error('Falha ao iniciar:',error.message);process.exit(1);});
 export default app;

@@ -1,3 +1,4 @@
+import { readOperations } from '../services/operationsService.js';
 import { sendReply } from '../services/evolutionApi.js';
 import { listCustomCommands } from '../services/customCommandService.js';
 
@@ -11,22 +12,39 @@ const helpCommand = async (message, instance) => {
 🤖 *Bot de WhatsApp - Comandos Disponíveis*
 
 ⚽ *Futebol*
-• !libertadores - Jogos ao vivo da Libertadores
-• !sulamericana - Jogos ao vivo da Sul-Americana
-• !brasileirao - Jogos ao vivo do Brasileirão
+• !libertadores - Jogos de hoje/ao vivo da Libertadores
+• !sulamericana - Jogos de hoje/ao vivo da Sul-Americana
+• !brasileirao - Jogos de hoje/ao vivo do Brasileirão
 • !tabelabrasileirao - Tabela do Brasileirão
-• !tabelalibertadores - Tabela da Libertadores
-• !vctamericas - Informações do VCT Americas
+• !tabelalibertadores - Grupos da Libertadores
+
+📚 *Estudo e competição*
+• !quiz temas - Temas e instruções
+• !quiz tema calculo - Escolhe o assunto
+• !quiz dificuldade dificil - Escolhe o nível
+• !quiz aleatorio - Volta a misturar temas e níveis
+• !revisao / !revisao A - Treina suas questões erradas
+• !desafio @pessoa - Disputa de cinco perguntas
+• !desafio aceitar / A / status / cancelar
+• !temporada - Ranking mensal do grupo
+• !temporada historico - Medalhistas dos meses anteriores
 
 🎮 *Valorant*
+• !vctamericas - Eventos e datas do VCT Americas (VLR)
 • !rank [nome#tag] - Rank de um jogador
 • !vlr - Últimos resultados mundiais
 
+👤 *Meu perfil*
+• !me / !perfil - Saldos, pontos, precisão, duelos e medalhas
+• !album - Coleção e raridades das cartas deste grupo
+• !trocar @pessoa SEU_ID ID_DELA - Propõe uma troca
+• !trocar aceitar ID / cancelar ID - Responde à proposta
+
 📷 *Ranking de Imagens*
 • !register - Registra uma foto no ranking (use legenda para dar nome)
-• !random - Mostra uma foto aleatória para votar
+• !random - Carta do grupo para votar (5 usos/dia; 3 reações/dia)
 • !carta [posição] - Mostra a carta da imagem (visualização sem votos)
-• !imgrank - Mostra o top 10 das fotos
+• !imgrank - Top 10 das cartas deste grupo
 
 🎁 *Giveaways*
 • !dice - Jogo do dado com reset de limites
@@ -36,6 +54,17 @@ const helpCommand = async (message, instance) => {
 • !tesouro - Baú do tesouro diário
 • !slot - Slot da sorte diário
 • !meteoro - Chuva de meteoros diária
+
+🗳️ *Grupo*
+• !enquete Pergunta | Opção 1 | Opção 2 - Votação
+• !sorteio @pessoa1 @pessoa2 - Sorteia um mencionado
+• !aniversario cadastrar DD/MM - Cadastra sua data
+• !aniversario lista - Lista os aniversários do grupo
+
+🧠 *Quiz*
+• !quiz - Abre uma pergunta por 60 segundos
+• !quiz A - Responde (A, B, C ou D)
+• !quiz ranking - Ranking deste grupo
 
 🎲 *Jogos*
 • !dado - Rola um dado (1-6)
@@ -52,13 +81,18 @@ const helpCommand = async (message, instance) => {
 • !smurfdomuca - Arte smurfdomuca
 
 ⏰ *Agendamento*
-• !cron [minutos] - Agenda uma mensagem ou sticker
+• !lembrete 30m mensagem - Agenda diretamente
+• !lembrete listar - Seus lembretes pendentes
+• !lembrete cancelar ID - Cancela um lembrete
+• !cron [minutos] - Agenda texto ou figurinha (administradores)
+• !cancelar - Cancela a configuração em andamento
 
 📱 *Outros*
-• !sticker - Converte imagem em sticker
+• !sticker - Converte imagem/vídeo em figurinha
+• !stickersom - Converte vídeo com áudio em figurinha com som (até 6 s)
 • !make [nome] - Cria comando personalizado
-• !adm [1-100] - Desafio para virar admin por 24h (1 tentativa por período)
-• !everyone - Marca todos do grupo
+• !adm [1-100] - Desafio para ganhar título por 24h (1 tentativa por período)
+• !everyone - Marca todos do grupo (administradores)
 • !ping - Verifica se o bot está online
 • !ajuda - Mostra esta mensagem
 
@@ -68,10 +102,13 @@ ${customCommandsList}
 _Bot funciona apenas em grupos!_
     `.trim();
 
+    const group=(await readOperations()).groups[message.key.remoteJid];
+    const disabled=group?.disabledCommands || [];
+    const visibleHelp=helpMessage.split('\n').filter(line=>{const command=line.match(/^• !(\w+)/)?.[1];return !command || !disabled.includes(command);}).join('\n');
     await sendReply(
         instance,
         message.key.remoteJid,
-        helpMessage,
+        visibleHelp,
         message.key.id
     );
 };

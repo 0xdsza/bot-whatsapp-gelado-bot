@@ -1,12 +1,13 @@
 import { sendReply } from '../services/evolutionApi.js';
+import { getFootballStandings } from '../services/sportsService.js';
 
-const tabelaLibertadoresCommand = async (message, instance) => {
-    await sendReply(
-        instance,
-        message.key.remoteJid,
-        '📊 Comando !tabelalibertadores - Integre com sua API de futebol preferida',
-        message.key.id
-    );
-};
-
-export default tabelaLibertadoresCommand;
+export default async function tabelaLibertadoresCommand(message, instance) {
+    let text;
+    try {
+        text = await getFootballStandings('libertadores');
+    } catch (error) {
+        console.error('Consulta tabelaLibertadores:', error.message);
+        text = 'Não consegui consultar a fonte agora. Tente novamente em alguns instantes.';
+    }
+    await sendReply(instance, message.key.remoteJid, text, message.key.id);
+}

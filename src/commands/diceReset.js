@@ -8,7 +8,7 @@ const diceResetCommand = async (message, instance, args) => {
         
         if (!args || args.length === 0) {
             const now = new Date();
-            const hour = now.getHours();
+            const hour = Number(new Intl.DateTimeFormat('en-GB',{timeZone:'America/Sao_Paulo',hour:'2-digit',hourCycle:'h23'}).format(now));
             let period = '';
             if (hour < 12) period = '🌅 Manhã (00:00 - 11:59)';
             else if (hour < 18) period = '☀️ Tarde (12:00 - 17:59)';
@@ -23,7 +23,7 @@ const diceResetCommand = async (message, instance, args) => {
             return;
         }
         
-        const result = await playDice(userNumber, args[0]);
+        const result = await playDice(userNumber, args[0], message.key.remoteJid);
         await sendReply(instance, message.key.remoteJid, result, message.key.id);
     } catch (error) {
         console.error('Error in dice command:', error);

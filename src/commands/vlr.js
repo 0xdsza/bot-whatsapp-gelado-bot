@@ -3,7 +3,7 @@ import { sendReply } from '../services/evolutionApi.js';
 
 const vlrCommand = async (message, instance) => {
     try {
-        const response = await axios.get('https://vlr.orlandomm.net/api/v1/results?page=1');
+        const response = await axios.get('https://vlr.orlandomm.net/api/v1/results?page=1', { timeout: 10000 });
         const data = response.data;
 
         if (data.status !== 'OK' || !data.data || data.data.length === 0) {

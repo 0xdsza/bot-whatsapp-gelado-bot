@@ -1,161 +1,83 @@
+import {InputError} from './communityStore.js';
+import { resolveDuelNumbers } from './duelIdentityService.js';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 import { downloadMedia, sendReply, sendImage } from './evolutionApi.js';
-import { v4 as uuidv4 } from 'uuid';
+import { randomUUID as uuidv4,createHash } from 'node:crypto';
+import { dataDir, atomicJson } from './storage.js';
+import { startFlow, getFlow, cancelFlow } from './flowService.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const DB_PATH = path.join(__dirname, '../data/imageRank.json');
+const DB_PATH = path.join(dataDir, 'imageRank.json');
 
-// Cache
+export const RANDOM_LIMIT = 5;
+export const REACTION_LIMIT = 3;
+
+const mapFields = ['messageMap', 'messageReactions', 'adminUsage', 'adminUsers',
+    'randomUsage', 'reactionUsage', 'diceUsage', 'rouletteUsage', 'giftUsage',
+    'luckyBoxUsage', 'scratchUsage', 'treasureUsage', 'slotUsage', 'meteorUsage', 'activeDuels', 'collections', 'trades', 'duelStats'];
+const emptyGroup = () => ({images: [], ...Object.fromEntries(mapFields.map(key => [key, {}]))});
+
+// Every public database operation is serialized, including network awaits. This
+// keeps a command's read/modify/write transaction in its own group and prevents
+// concurrent reactions or commands from overwriting another group's state.
 let imageDb = null;
-
-// Setup flow state
-const activeRegistrations = {};
-
-const loadDb = async () => {
-    // Force reload on every call to ensure data persistence
-    imageDb = null;
-    
-    try {
-        const data = await fs.readFile(DB_PATH, 'utf8');
-        imageDb = JSON.parse(data);
-        
-        // Migration and backward compatibility
-        let needsSave = false;
-        
-        // Add missing fields
-        if (!imageDb.images) {
-            imageDb.images = [];
-            needsSave = true;
-        }
-        if (!imageDb.messageMap) {
-            imageDb.messageMap = {};
-            needsSave = true;
-        }
-        if (!imageDb.messageReactions) {
-            imageDb.messageReactions = {};
-            needsSave = true;
-        }
-        if (!imageDb.adminUsage) {
-            imageDb.adminUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.adminUsers) {
-            imageDb.adminUsers = {};
-            needsSave = true;
-        }
-        if (!imageDb.randomUsage) {
-            imageDb.randomUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.reactionUsage) {
-            imageDb.reactionUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.diceUsage) {
-            imageDb.diceUsage = {}; // userNumber: { date: 'YYYY-MM-DD', morning: bool, afternoon: bool, night: bool }
-            needsSave = true;
-        }
-        if (!imageDb.rouletteUsage) {
-            imageDb.rouletteUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.giftUsage) {
-            imageDb.giftUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.luckyBoxUsage) {
-            imageDb.luckyBoxUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.scratchUsage) {
-            imageDb.scratchUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.treasureUsage) {
-            imageDb.treasureUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.slotUsage) {
-            imageDb.slotUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.meteorUsage) {
-            imageDb.meteorUsage = {};
-            needsSave = true;
-        }
-        if (!imageDb.bannedUsers) {
-            imageDb.bannedUsers = {};
-            needsSave = true;
-        }
-        if (!imageDb.activeDuels) {
-            imageDb.activeDuels = {};
-            needsSave = true;
-        }
-        
-        // Remove old 'diceUsed' field if it exists
-        if (imageDb.diceUsed) {
-            console.log('⚠️ Migrating old "diceUsed" field to new "diceUsage" system...');
-            delete imageDb.diceUsed;
-            needsSave = true;
-        }
-        
-        // Remove old 'usage' field if it exists
-        if (imageDb.usage) {
-            console.log('⚠️ Migrating old "usage" field...');
-            delete imageDb.usage;
-            needsSave = true;
-        }
-        
-        // Add reactions field to existing images
-        imageDb.images.forEach(img => {
-            if (!img.reactions) {
-                img.reactions = {};
-                needsSave = true;
-            }
-        });
-        
-        if (needsSave) {
-            console.log('💾 Migrating database structure...');
-            await saveDb();
-            console.log('✅ Migration complete!');
-        }
-        
-    } catch (error) {
-        console.log('📝 Creating new database...');
-        imageDb = {
-            images: [],
-            messageMap: {},
-            messageReactions: {},
-            adminUsage: {},
-            adminUsers: {},
-            randomUsage: {},
-            reactionUsage: {},
-            diceUsage: {},
-            rouletteUsage: {}, // Same as dice - 3 per day
-            giftUsage: {}, // userNumber: { date: 'YYYY-MM-DD', used: bool }
-            luckyBoxUsage: {}, // userNumber: { date: 'YYYY-MM-DD', used: bool }
-            scratchUsage: {}, // userNumber: { date: 'YYYY-MM-DD', used: bool }
-            treasureUsage: {}, // userNumber: { date: 'YYYY-MM-DD', used: bool }
-            slotUsage: {}, // userNumber: { date: 'YYYY-MM-DD', used: bool }
-            meteorUsage: {}, // userNumber: { date: 'YYYY-MM-DD', used: bool }
-            bannedUsers: {}, // userNumber: { reason: string, until: timestamp or null for permanent }
-            activeDuels: {} // remoteJid: { challenger: userNumber, challenged: userNumber, challengerChoice: string }
-        };
-        await saveDb();
-    }
-    
-    return imageDb;
+let database = null;
+let activeGroup = null;
+let databaseWork = Promise.resolve();
+const inGroup = (resolveGroup, operation) => (...args) => {
+    const group = resolveGroup(...args);
+    if (typeof group !== 'string' || !group) return Promise.reject(new Error('Grupo obrigatório para o jogo de cartas.'));
+    const work = databaseWork.then(async () => {
+        activeGroup = group;
+        try { return await operation(...args); }
+        finally { activeGroup = null; imageDb = null; database = null; }
+    });
+    databaseWork = work.catch(() => {});
+    return work;
 };
 
-const saveDb = async () => {
-    try {
-        await fs.writeFile(DB_PATH, JSON.stringify(imageDb, null, 2));
-    } catch (error) {
-        console.error('Error saving image rank db:', error);
+const loadDb = async () => {
+    if (!activeGroup) throw new Error('Operação sem grupo.');
+    let stored;
+    try { stored = JSON.parse(await fs.readFile(DB_PATH, 'utf8')); }
+    catch (error) { if (error.code !== 'ENOENT') throw error; }
+    let changed = false;
+    if (stored?.version === 2) {
+        database = stored;
+    } else {
+        database = {version: 2, groups: {}, bannedUsers: stored?.bannedUsers || {}, legacy: stored || null};
+        // The sender is the original registration chat. Preserve its cards and
+        // historical scores there only; never duplicate a deck into other groups.
+        for (const image of stored?.images || []) {
+            if (!image.sender) continue; // Unattributed cards remain in legacy.
+            const group = database.groups[image.sender] ||= emptyGroup();
+            group.images.push({...image, reactions: image.reactions || {}});
+        }
+        // Old voting messages and global balances cannot be assigned to a chat.
+        // They remain in legacy for recovery; new messages and balances are local.
+        changed = true;
     }
+    database.bannedUsers ||= {};
+    if (activeGroup === '__moderation__') {
+        imageDb = {bannedUsers: database.bannedUsers};
+    } else {
+        if (!database.groups[activeGroup]) { database.groups[activeGroup] = emptyGroup(); changed = true; }
+        imageDb = database.groups[activeGroup];
+        imageDb.images ||= [];
+        for (const field of mapFields) imageDb[field] ||= {};
+        // Bot bans remain global; game progress and balances are group-specific.
+        imageDb.bannedUsers = database.bannedUsers;
+    }
+    if (changed) await saveDb();
+    return imageDb;
+};
+const saveDb = async () => {
+    if (!database || !activeGroup) throw new Error('Operação sem grupo.');
+    database.bannedUsers = imageDb.bannedUsers;
+    // Do not duplicate global moderation records in every game group.
+    for (const group of Object.values(database.groups)) delete group.bannedUsers;
+    await atomicJson(DB_PATH, database);
+    imageDb.bannedUsers = database.bannedUsers;
 };
 
 const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
@@ -208,8 +130,8 @@ const applyUsagePrize = (userNumber, prize, today) => {
         userReaction.count = 0;
     }
 
-    userRandom.count = clamp(userRandom.count - prize.random, 0, 10);
-    userReaction.count = clamp(userReaction.count - prize.reactions, 0, 5);
+    userRandom.count = clamp(userRandom.count - prize.random, 0, RANDOM_LIMIT);
+    userReaction.count = clamp(userReaction.count - prize.reactions, 0, REACTION_LIMIT);
 
     imageDb.randomUsage[userNumber] = userRandom;
     imageDb.reactionUsage[userNumber] = userReaction;
@@ -217,9 +139,9 @@ const applyUsagePrize = (userNumber, prize, today) => {
 
 const getStakeConfig = (stakeType) => {
     if (stakeType === 'random') {
-        return { usageKey: 'randomUsage', max: 10, label: '!random' };
+        return { usageKey: 'randomUsage', max: RANDOM_LIMIT, label: '!random' };
     }
-    return { usageKey: 'reactionUsage', max: 5, label: 'reações' };
+    return { usageKey: 'reactionUsage', max: REACTION_LIMIT, label: 'reações' };
 };
 
 const normalizeStakeType = (value) => {
@@ -333,12 +255,10 @@ const getPeriodInfo = () => {
 
 // --- Registration Logic ---
 
-export const startImageRegistration = (remoteJid) => {
-    activeRegistrations[remoteJid] = true;
-};
+export const startImageRegistration = (message) => startFlow('register', message, {});
 
-export const handleImageRegistrationStep = async (instance, remoteJid, message, messageId) => {
-    if (!activeRegistrations[remoteJid]) return false;
+const handleImageRegistrationStepImpl = async (instance, remoteJid, message, messageId) => {
+    if (!getFlow('register', message)) return false;
 
     try {
         // Check if it's an image
@@ -370,25 +290,25 @@ export const handleImageRegistrationStep = async (instance, remoteJid, message, 
         imageDb.images.push(newImage);
         await saveDb();
         
-        delete activeRegistrations[remoteJid];
+        cancelFlow(message);
         await sendReply(instance, remoteJid, `✅ Imagem "${caption}" registrada com sucesso!`, messageId);
         
         return true;
     } catch (error) {
         console.error('Registration error:', error);
-        delete activeRegistrations[remoteJid];
+        cancelFlow(message);
         return false;
     }
 };
 
 // --- Random Image Logic ---
 
-export const sendRandomImage = async (instance, remoteJid, userNumber) => {
+const sendRandomImageImpl = async (instance, remoteJid, userNumber) => {
     await loadDb();
     console.log('DB Loaded. Images count:', imageDb.images.length);
     console.log('🔍 RANDOM SERVICE - userNumber received:', userNumber);
     
-    // Check usage limit (10 per day per person)
+    // Daily usage is per person in this group.
     const today = getToday();
     const userUsage = imageDb.randomUsage[userNumber] || { date: today, count: 0 };
 
@@ -399,11 +319,16 @@ export const sendRandomImage = async (instance, remoteJid, userNumber) => {
         userUsage.count = 0;
     }
 
-    if (userUsage.count >= 10) {
+    if (userUsage.count >= RANDOM_LIMIT) {
         const { hoursUntilReset, minutesUntilReset } = getTimeUntilReset();
         
-        return `🚫 Você já atingiu o limite de 10 imagens aleatórias por dia.\n⏰ Resetará em ${hoursUntilReset}h ${minutesUntilReset}min`;
+        return `🚫 Você já atingiu o limite de ${RANDOM_LIMIT} imagens aleatórias por dia.\n⏰ Resetará em ${hoursUntilReset}h ${minutesUntilReset}min`;
     }
+
+    if (imageDb.images.length === 0) {
+        return 'Nenhuma imagem cadastrada.';
+    }
+
 
     // Increment usage
     userUsage.count += 1;
@@ -412,10 +337,6 @@ export const sendRandomImage = async (instance, remoteJid, userNumber) => {
     await saveDb();
     console.log(`✅ Random usage saved successfully`);
     console.log('📋 All randomUsage keys:', Object.keys(imageDb.randomUsage));
-
-    if (imageDb.images.length === 0) {
-        return 'Nenhuma imagem cadastrada.';
-    }
 
     const randomIndex = Math.floor(Math.random() * imageDb.images.length);
     const image = imageDb.images[randomIndex];
@@ -429,8 +350,11 @@ export const sendRandomImage = async (instance, remoteJid, userNumber) => {
         // We use sendImage which calls the API. 
         // IMPORTANT: The Evolution API response usually contains the message ID (key.id).
         // We need to capture that to track reactions.
-        const caption = `🏆 Rank: #${rank}\n📛 Nome: ${image.name || 'Sem nome'}\n❤️ Reações: ${image.score}\n\nReaja a esta mensagem para votar!`;
+        const caption = `🎴 Raridade: ${cardRarity(image.id)} • Álbum: !album\n🏆 Rank: #${rank}\n📛 Nome: ${image.name || 'Sem nome'}\n❤️ Reações: ${image.score}\n\nReaja a esta mensagem para votar!`;
         const response = await sendImage(instance, remoteJid, image.base64, caption);
+        const collection=imageDb.collections[userNumber] ||= {};
+        collection[image.id]=(collection[image.id]||0)+1;
+        await saveDb();
         
         // Map the sent message ID to the image ID
         // Note: Response structure depends on Evolution API version. Usually response.key.id
@@ -449,7 +373,7 @@ export const sendRandomImage = async (instance, remoteJid, userNumber) => {
     }
 };
 
-export const sendImageCard = async (instance, remoteJid, rankPosition) => {
+const sendImageCardImpl = async (instance, remoteJid, rankPosition) => {
     await loadDb();
 
     if (imageDb.images.length === 0) {
@@ -480,7 +404,7 @@ export const sendImageCard = async (instance, remoteJid, rankPosition) => {
 
 // --- Reaction Logic ---
 
-export const handleReaction = async (reactionEvent, instance) => {
+const handleReactionImpl = async (reactionEvent, instance) => {
     console.log('🔍 handleReaction called with event:', JSON.stringify(reactionEvent, null, 2));
     
     // Structure from Evolution API via messages.upsert with messageType: reactionMessage
@@ -534,7 +458,7 @@ export const handleReaction = async (reactionEvent, instance) => {
             return;
         }
         
-        // Check reaction limit (5 per day per person)
+        // Daily reactions are per person in this group.
         const today = getToday();
         const userReactionUsage = imageDb.reactionUsage[userNumber] || { date: today, count: 0 };
         
@@ -543,9 +467,9 @@ export const handleReaction = async (reactionEvent, instance) => {
             userReactionUsage.count = 0;
         }
         
-        if (userReactionUsage.count >= 5) {
+        if (userReactionUsage.count >= REACTION_LIMIT) {
             // Limite atingido, apenas ignora silenciosamente
-            console.log(`User ${userNumber} reached reaction limit (5/day)`);
+            console.log(`User ${userNumber} reached reaction limit (${REACTION_LIMIT}/day)`);
             return;
         }
         
@@ -587,7 +511,7 @@ export const handleReaction = async (reactionEvent, instance) => {
 
 // --- Admin Challenge Logic ---
 
-export const checkAdmin = async (userNumber) => {
+const checkAdminImpl = async (userNumber) => {
     await loadDb();
     const admin = imageDb.adminUsers[userNumber];
     if (!admin) return false;
@@ -605,7 +529,7 @@ const grantAdminForDay = (userNumber) => {
     };
 };
 
-export const playAdminChallenge = async (userNumber, chosenNumber) => {
+const playAdminChallengeImpl = async (userNumber, chosenNumber) => {
     await loadDb();
 
     const today = getToday();
@@ -626,7 +550,7 @@ export const playAdminChallenge = async (userNumber, chosenNumber) => {
     }
 
     if (usage[period]) {
-        return `👑 Você já tentou virar admin na ${periodName} ${periodEmoji}\n\n⏰ Próximo período: ${nextPeriodName}\n🕐 Disponível em: ${hoursUntil}h ${minutesUntil}min`;
+        return `👑 Você já tentou ganhar o título na ${periodName} ${periodEmoji}\n\n⏰ Próximo período: ${nextPeriodName}\n🕐 Disponível em: ${hoursUntil}h ${minutesUntil}min`;
     }
 
     const guess = parseInt(chosenNumber, 10);
@@ -641,7 +565,7 @@ export const playAdminChallenge = async (userNumber, chosenNumber) => {
     if (roll === guess) {
         grantAdminForDay(userNumber);
         await saveDb();
-        return `👑 *PARABÉNS!* Você acertou!\n🎯 Número: ${roll}\n\n✅ Você virou administradora do bot por 24h!`;
+        return `👑 *PARABÉNS!* Você acertou!\n🎯 Número: ${roll}\n\n✅ Você ganhou o título de campeão por 24h! O prêmio não concede permissões administrativas.`;
     }
 
     await saveDb();
@@ -650,7 +574,7 @@ export const playAdminChallenge = async (userNumber, chosenNumber) => {
 
 // --- Rank Logic ---
 
-export const getLeaderboard = async () => {
+const getLeaderboardImpl = async () => {
     await loadDb();
     const sorted = [...imageDb.images].sort((a, b) => b.score - a.score).slice(0, 10);
     
@@ -692,7 +616,7 @@ export const getLeaderboard = async () => {
 
 // --- Dice Logic ---
 
-export const playDice = async (userNumber, chosenNumber) => {
+const playDiceImpl = async (userNumber, chosenNumber) => {
     await loadDb();
     
     const today = getToday();
@@ -787,7 +711,7 @@ export const playDice = async (userNumber, chosenNumber) => {
 
 // --- Roulette Logic ---
 
-export const playRoulette = async (userNumber) => {
+const playRouletteImpl = async (userNumber) => {
     await loadDb();
     
     const today = getToday();
@@ -901,7 +825,7 @@ const formatPrizeLines = (prize) => {
     return lines.join('\n');
 };
 
-export const playLuckyBox = async (userNumber) => {
+const playLuckyBoxImpl = async (userNumber) => {
     await loadDb();
     const today = getToday();
     const usage = getDailyUsage(imageDb.luckyBoxUsage, userNumber, today);
@@ -932,7 +856,7 @@ export const playLuckyBox = async (userNumber) => {
     return msg;
 };
 
-export const playScratchCard = async (userNumber) => {
+const playScratchCardImpl = async (userNumber) => {
     await loadDb();
     const today = getToday();
     const usage = getDailyUsage(imageDb.scratchUsage, userNumber, today);
@@ -963,7 +887,7 @@ export const playScratchCard = async (userNumber) => {
     return msg;
 };
 
-export const playTreasureChest = async (userNumber) => {
+const playTreasureChestImpl = async (userNumber) => {
     await loadDb();
     const today = getToday();
     const usage = getDailyUsage(imageDb.treasureUsage, userNumber, today);
@@ -994,7 +918,7 @@ export const playTreasureChest = async (userNumber) => {
     return msg;
 };
 
-export const playSlotMachine = async (userNumber) => {
+const playSlotMachineImpl = async (userNumber) => {
     await loadDb();
     const today = getToday();
     const usage = getDailyUsage(imageDb.slotUsage, userNumber, today);
@@ -1041,7 +965,7 @@ export const playSlotMachine = async (userNumber) => {
     return msg;
 };
 
-export const playMeteorStorm = async (userNumber) => {
+const playMeteorStormImpl = async (userNumber) => {
     await loadDb();
     const today = getToday();
     const usage = getDailyUsage(imageDb.meteorUsage, userNumber, today);
@@ -1169,7 +1093,7 @@ const duelConfigs = {
     }
 };
 
-export const startDuel = async (
+const startDuelImpl = async (
     remoteJid,
     challengerNumber,
     challengedNumber,
@@ -1179,6 +1103,12 @@ export const startDuel = async (
     duelType = 'coin'
 ) => {
     await loadDb();
+
+    try {
+        [challengerNumber, challengedNumber] = await resolveDuelNumbers(remoteJid, challengerNumber, challengedNumber);
+    } catch {
+        return '❌ Não consegui conferir os participantes do grupo. Tente iniciar o duelo novamente.';
+    }
 
     if (imageDb.bannedUsers[challengerNumber]) {
         return '🚫 Você está banido e não pode duelar.';
@@ -1243,7 +1173,7 @@ export const startDuel = async (
     return null;
 };
 
-export const acceptDuel = async (remoteJid, accepterNumber, accepterChoice) => {
+const acceptDuelImpl = async (remoteJid, accepterNumber, accepterChoice, expectedType) => {
     await loadDb();
 
     const duel = imageDb.activeDuels[remoteJid];
@@ -1251,9 +1181,22 @@ export const acceptDuel = async (remoteJid, accepterNumber, accepterChoice) => {
         return '❌ Não há duelo ativo neste grupo.';
     }
 
-    if (duel.challenged !== accepterNumber) {
-        return '❌ Este duelo não é para você!';
+    if (expectedType && duel.type !== expectedType) {
+        return '❌ Este duelo é de outro jogo. Aceite usando o comando que iniciou o desafio.';
     }
+    let challenger, challenged;
+    try {
+        [challenger, challenged, accepterNumber] = await resolveDuelNumbers(
+            remoteJid, duel.challenger, duel.challenged, accepterNumber
+        );
+    } catch {
+        return '❌ Não consegui conferir os participantes do grupo. Tente aceitar novamente.';
+    }
+    // Also handles challenges saved before the phone/LID correction.
+    if (challenged !== accepterNumber) return '❌ Este duelo não é para você!';
+    duel.challenger = challenger;
+    duel.challenged = challenged;
+
 
     const config = duelConfigs[duel.type];
     if (!config) {
@@ -1297,6 +1240,10 @@ export const acceptDuel = async (remoteJid, accepterNumber, accepterChoice) => {
         applyStakeTransfer(result.winner, result.loser, duel.stakeType, duel.stakeAmount, today);
     }
 
+    for(const number of [duel.challenger,duel.challenged]){
+        const stats=imageDb.duelStats[number] ||= {played:0,wins:0,losses:0,draws:0};stats.played++;
+        if(!result.winner)stats.draws++;else if(result.winner===number)stats.wins++;else stats.losses++;
+    }
     delete imageDb.activeDuels[remoteJid];
     await saveDb();
 
@@ -1309,7 +1256,7 @@ export const acceptDuel = async (remoteJid, accepterNumber, accepterChoice) => {
 
 // --- Gift Logic ---
 
-export const giftToUser = async (giverNumber, receiverNumber) => {
+const giftToUserImpl = async (giverNumber, receiverNumber) => {
     await loadDb();
     
     const today = getToday();
@@ -1356,11 +1303,11 @@ export const giftToUser = async (giverNumber, receiverNumber) => {
     }
     
     // Check if giver has randoms to give
-    if (giverRandom.count >= 10) {
+    if (giverRandom.count >= RANDOM_LIMIT) {
         return '❌ Você não tem !random disponíveis para presentear!';
     }
     
-    giverRandom.count = Math.min(10, giverRandom.count + 1);
+    giverRandom.count = Math.min(RANDOM_LIMIT, giverRandom.count + 1);
     receiverRandom.count = Math.max(0, receiverRandom.count - 1);
     
     imageDb.randomUsage[giverNumber] = giverRandom;
@@ -1376,7 +1323,7 @@ export const giftToUser = async (giverNumber, receiverNumber) => {
 
 // --- Ban Logic ---
 
-export const banUser = async (userNumber, reason, duration) => {
+const banUserImpl = async (userNumber, reason, duration) => {
     await loadDb();
     
     const until = duration === 'permanent' ? null : Date.now() + (duration * 60 * 60 * 1000);
@@ -1395,7 +1342,7 @@ export const banUser = async (userNumber, reason, duration) => {
     }
 };
 
-export const unbanUser = async (userNumber) => {
+const unbanUserImpl = async (userNumber) => {
     await loadDb();
     
     if (!imageDb.bannedUsers[userNumber]) {
@@ -1408,7 +1355,7 @@ export const unbanUser = async (userNumber) => {
     return '✅ Usuário desbanido com sucesso!';
 };
 
-export const checkBan = async (userNumber) => {
+const checkBanImpl = async (userNumber) => {
     await loadDb();
     
     const ban = imageDb.bannedUsers[userNumber];
@@ -1426,78 +1373,52 @@ export const checkBan = async (userNumber) => {
 
 // --- Profile Logic ---
 
-export const getUserProfile = async (userNumber) => {
+const getUserProfileImpl = async (userNumber, name = '') => {
     await loadDb();
-    
     const today = getToday();
-    const now = getNowInTimezone();
-    const currentHour = now.getUTCHours();
-    
-    // Random usage
-    const randomUsage = imageDb.randomUsage[userNumber] || { date: today, count: 0 };
-    const randomCount = randomUsage.date === today ? randomUsage.count : 0;
-    const randomRemaining = `${10 - randomCount}/10`;
-    
-    console.log(`📊 Profile for ${userNumber}:`);
-    console.log(`  - Random usage:`, randomUsage);
-    console.log(`  - Random count today:`, randomCount);
-    console.log(`  - Today:`, today);
-    
-    // Reaction usage
-    const reactionUsage = imageDb.reactionUsage[userNumber] || { date: today, count: 0 };
-    const reactionCount = reactionUsage.date === today ? reactionUsage.count : 0;
-    const reactionRemaining = `${5 - reactionCount}/5`;
-    
-    // Dice status (check periods)
-    const userDice = imageDb.diceUsage[userNumber] || { 
-        date: today, 
-        morning: false, 
-        afternoon: false, 
-        night: false 
+    const currentHour = getNowInTimezone().getUTCHours();
+    const remaining = (key, max) => {
+        const usage = imageDb[key]?.[userNumber];
+        const count = usage?.date === today ? Number(usage.count) || 0 : 0;
+        return `${Math.max(0, max - count)}/${max}`;
     };
-    
-    // Reset if new day
-    const diceToday = userDice.date === today;
-    const morning = diceToday && userDice.morning;
-    const afternoon = diceToday && userDice.afternoon;
-    const night = diceToday && userDice.night;
-    
-    let diceStatus = '';
-    diceStatus += morning ? '❌' : '✅';
-    diceStatus += ' Manhã | ';
-    diceStatus += afternoon ? '❌' : '✅';
-    diceStatus += ' Tarde | ';
-    diceStatus += night ? '❌' : '✅';
-    diceStatus += ' Noite';
-    
-    // Current period indicator
-    let currentPeriod = '';
-    if (currentHour < 12) {
-        currentPeriod = '🌅 Período atual: Manhã';
-    } else if (currentHour < 18) {
-        currentPeriod = '☀️ Período atual: Tarde';
-    } else {
-        currentPeriod = '🌙 Período atual: Noite';
-    }
-    
-    // Time until reset
+    const periods = [['morning', 'Manhã'], ['afternoon', 'Tarde'], ['night', 'Noite']];
+    const periodStatus = key => {
+        const usage = imageDb[key]?.[userNumber];
+        return periods.map(([period, label]) => `${usage?.date === today && usage[period] ? '❌' : '✅'} ${label}`).join(' | ');
+    };
+    const daily = [
+        ['luckyBoxUsage', '!caixa'], ['scratchUsage', '!raspadinha'],
+        ['treasureUsage', '!tesouro'], ['slotUsage', '!slot'],
+        ['meteorUsage', '!meteoro'], ['giftUsage', '!gift']
+    ].map(([key, command]) => {
+        const usage = imageDb[key]?.[userNumber];
+        return `${usage?.date === today && usage.used ? '❌ Usado' : '✅ Disponível'} — ${command}`;
+    });
+    const safeName = String(name).replace(/[\r\n*_~`]/g, '').slice(0, 60);
     const { hoursUntilReset, minutesUntilReset } = getTimeUntilReset();
-    
-    let profile = `👤 *SEU PERFIL*\n\n`;
-    profile += `🎲 *Comandos Disponíveis:*\n`;
-    profile += `├ !random: ${randomRemaining}\n`;
-    profile += `└ Reações: ${reactionRemaining}\n\n`;
-    profile += `🎯 *Dados da Sorte:*\n`;
-    profile += `${diceStatus}\n`;
-    profile += `${currentPeriod}\n`;
-    profile += `\n⏰ *Reset em:* ${hoursUntilReset}h ${minutesUntilReset}min`;
-    
-    return profile;
+    return [
+        '👤 *SEU PERFIL*',
+        ...(safeName ? [safeName] : []),
+        '', '🎲 *Saldo disponível hoje*',
+        `• !random: ${remaining('randomUsage', RANDOM_LIMIT)} restantes`,
+        `• Reações: ${remaining('reactionUsage', REACTION_LIMIT)} restantes`,
+        '', '🎯 *Jogos por período*',
+        `!dice: ${periodStatus('diceUsage')}`,
+        `!roleta: ${periodStatus('rouletteUsage')}`,
+        `Período atual: ${currentHour < 12 ? 'Manhã' : currentHour < 18 ? 'Tarde' : 'Noite'}`,
+        '✅ Ainda não usado | ❌ Já usado',
+        '', '🎁 *Disponibilidade diária*', ...daily,
+        '', `⚔️ Duelos: ${imageDb.duelStats[userNumber]?.wins||0} vitórias em ${imageDb.duelStats[userNumber]?.played||0} partidas (desde a atualização).`,
+        `🎴 Álbum: ${Object.keys(imageDb.collections[userNumber]||{}).filter(id=>imageDb.collections[userNumber][id]>0).length} cartas diferentes. Use !album.`,
+        '', `⏰ Renovação diária às 00h de Brasília (em ${hoursUntilReset}h ${minutesUntilReset}min).`,
+        'Cartas, votos, ranking e saldos são exclusivos deste grupo.'
+    ].join('\n');
 };
 
 // --- Clear All (Admin only) ---
 
-export const clearAllUsage = async () => {
+const clearAllUsageImpl = async () => {
     await loadDb();
     
     const totalUsers = new Set([
@@ -1529,5 +1450,94 @@ export const clearAllUsage = async () => {
     
     await saveDb();
     
-    return `🔄 *Reset Completo Executado!*\n\n✅ Resetados ${totalUsers} usuários:\n├ Limites de !random zerados\n├ Limites de reações zerados\n├ Dados liberados (3 períodos)\n└ Giveaways e duelos resetados`;
+    return `🔄 *Reset deste grupo executado!*\n\n✅ Resetados ${totalUsers} usuários deste grupo:\n├ Limites de !random zerados\n├ Limites de reações zerados\n├ Dados liberados (3 períodos)\n└ Giveaways e duelos resetados`;
 };
+
+// Explicit group routing at every public entry point.
+export const handleImageRegistrationStep = inGroup((_instance, remoteJid) => remoteJid, handleImageRegistrationStepImpl);
+export const sendRandomImage = inGroup((_instance, remoteJid) => remoteJid, sendRandomImageImpl);
+export const sendImageCard = inGroup((_instance, remoteJid) => remoteJid, sendImageCardImpl);
+export const handleReaction = inGroup(event => event.key?.remoteJid, handleReactionImpl);
+export const checkAdmin = inGroup((...args) => args[1], checkAdminImpl);
+export const playAdminChallenge = inGroup((...args) => args[2], playAdminChallengeImpl);
+export const getLeaderboard = inGroup((...args) => args[0], getLeaderboardImpl);
+export const playDice = inGroup((...args) => args[2], playDiceImpl);
+export const playRoulette = inGroup((...args) => args[1], playRouletteImpl);
+export const playLuckyBox = inGroup((...args) => args[1], playLuckyBoxImpl);
+export const playScratchCard = inGroup((...args) => args[1], playScratchCardImpl);
+export const playTreasureChest = inGroup((...args) => args[1], playTreasureChestImpl);
+export const playSlotMachine = inGroup((...args) => args[1], playSlotMachineImpl);
+export const playMeteorStorm = inGroup((...args) => args[1], playMeteorStormImpl);
+export const startDuel = inGroup(remoteJid => remoteJid, startDuelImpl);
+export const acceptDuel = inGroup(remoteJid => remoteJid, acceptDuelImpl);
+export const giftToUser = inGroup((...args) => args[2], giftToUserImpl);
+export const banUser = inGroup(() => '__moderation__', banUserImpl);
+export const unbanUser = inGroup(() => '__moderation__', unbanUserImpl);
+export const checkBan = inGroup(() => '__moderation__', checkBanImpl);
+export const getUserProfile = inGroup((...args) => args[2], getUserProfileImpl);
+export const clearAllUsage = inGroup((...args) => args[0], clearAllUsageImpl);
+
+
+export function cardRarity(id){
+    const value=parseInt(createHash('sha256').update(String(id)).digest('hex').slice(0,8),16)%100;
+    return value<70?'Comum':value<92?'Rara':value<99?'Épica':'Lendária';
+}
+const cardLabel=c=>String(c.name||'Sem nome').replace(/[\r\n*_~`]/g,'').slice(0,60);
+const cardByPrefix=prefix=>{
+    if(typeof prefix!=='string'||!/^[a-f0-9-]{8,36}$/i.test(prefix))throw new InputError('Use o ID da carta exibido em !album (ao menos 8 caracteres).');
+    const matches=imageDb.images.filter(c=>c.id.startsWith(prefix.toLowerCase()));
+    if(matches.length!==1)throw new InputError('Carta não encontrada ou ID ambíguo neste grupo.');return matches[0];
+};
+const tradeByPrefix=prefix=>{
+    if(typeof prefix!=='string'||!/^[a-f0-9-]{8,36}$/i.test(prefix))throw new InputError('Informe o ID da troca (ao menos 8 caracteres).');
+    const matches=Object.values(imageDb.trades).filter(t=>t.id.startsWith(prefix.toLowerCase()));
+    if(matches.length!==1)throw new InputError('Troca não encontrada ou ID ambíguo neste grupo.');return matches[0];
+};
+const hasCard=(user,id)=>(imageDb.collections[user]?.[id]||0)>0;
+const getAlbumImpl=async(userNumber,page=1)=>{
+    await loadDb();if(!Number.isInteger(page)||page<1)throw new InputError('Use !album ou !album NÚMERO_DA_PÁGINA.');
+    const owned=imageDb.collections[userNumber]||{};const cards=imageDb.images.filter(c=>owned[c.id]>0).map(c=>({id:c.id,name:cardLabel(c),rarity:cardRarity(c.id),quantity:owned[c.id]}));
+    cards.sort((a,b)=>a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
+    const pending=Object.values(imageDb.trades).filter(t=>t.status==='pending'&&t.expiresAt>Date.now()&&(t.from===userNumber||t.to===userNumber)).map(t=>({id:t.id,from:t.from,to:t.to,give:cardLabel(imageDb.images.find(c=>c.id===t.give)||{}),want:cardLabel(imageDb.images.find(c=>c.id===t.want)||{}),expiresAt:t.expiresAt}));
+    return {cards:cards.slice((page-1)*20,page*20),page,pages:Math.max(1,Math.ceil(cards.length/20)),distinct:cards.length,total:cards.reduce((n,c)=>n+c.quantity,0),deck:imageDb.images.length,pending};
+};
+const viewAlbumCardImpl=async(instance,group,userNumber,prefix)=>{
+    await loadDb();const c=cardByPrefix(prefix);if(!hasCard(userNumber,c.id))throw new InputError('Essa carta não está no seu álbum deste grupo.');
+    await sendImage(instance,group,c.base64,`🎴 ${cardLabel(c)} • ${cardRarity(c.id)}\nID: ${c.id.slice(0,8)} • Quantidade: ${imageDb.collections[userNumber][c.id]}`);
+};
+const proposeTradeImpl=async(group,from,to,givePrefix,wantPrefix,now=Date.now())=>{
+    await loadDb();[from,to]=await resolveDuelNumbers(group,from,to);
+    if(!from||!to||from===to)throw new InputError('Mencione outra pessoa para trocar cartas.');
+    const give=cardByPrefix(givePrefix),want=cardByPrefix(wantPrefix);
+    if(give.id===want.id)throw new InputError('Escolha duas cartas diferentes para a troca.');
+    if(!hasCard(from,give.id)||!hasCard(to,want.id))throw new InputError('Cada participante precisa possuir a carta que vai oferecer neste grupo.');
+    for(const t of Object.values(imageDb.trades))if(t.status==='pending'&&t.expiresAt<=now)t.status='expired';
+    // Keep the latest 200 completed offers; never prune pending offers.
+    const completed=Object.values(imageDb.trades).filter(t=>t.status!=='pending').sort((a,b)=>b.createdAt-a.createdAt);
+    for(const t of completed.slice(200))delete imageDb.trades[t.id];
+    const pending=Object.values(imageDb.trades).filter(t=>t.status==='pending');
+    if(pending.length>=100||pending.filter(t=>t.from===from).length>=5)throw new InputError('Há muitas trocas pendentes. Cancele uma ou aguarde expirar.');
+    const trade={id:uuidv4(),from,to,give:give.id,want:want.id,status:'pending',createdAt:now,expiresAt:now+600000};imageDb.trades[trade.id]=trade;await saveDb();
+    return {id:trade.id,give:cardLabel(give),want:cardLabel(want),to};
+};
+const acceptTradeImpl=async(group,user,prefix,now=Date.now())=>{
+    await loadDb();[user]=await resolveDuelNumbers(group,user);const trade=tradeByPrefix(prefix);
+    if(trade.to!==user)throw new InputError('Só a pessoa que recebeu a proposta pode aceitar.');
+    if(trade.status!=='pending')throw new InputError('Esta troca já foi encerrada.');
+    if(trade.expiresAt<=now){trade.status='expired';await saveDb();throw new InputError('Esta proposta expirou. Crie outra troca.');}
+    if(!hasCard(trade.from,trade.give)||!hasCard(trade.to,trade.want)){trade.status='failed';await saveDb();throw new InputError('Uma das cartas não está mais disponível. Nenhuma carta foi transferida.');}
+    for(const [from,to,id]of [[trade.from,trade.to,trade.give],[trade.to,trade.from,trade.want]]){
+        imageDb.collections[from][id]--;const owned=imageDb.collections[to] ||= {};owned[id]=(owned[id]||0)+1;
+    }
+    trade.status='accepted';trade.acceptedAt=now;await saveDb();return '✅ Troca concluída! Uma carta de cada lado foi transferida. Confira !album.';
+};
+const cancelTradeImpl=async(group,user,prefix)=>{
+    await loadDb();[user]=await resolveDuelNumbers(group,user);const trade=tradeByPrefix(prefix);
+    if(![trade.from,trade.to].includes(user))throw new InputError('Só os participantes podem cancelar esta proposta.');
+    if(trade.status!=='pending')throw new InputError('Esta troca já foi encerrada.');trade.status='cancelled';await saveDb();return 'Proposta de troca cancelada.';
+};
+export const getAlbum=inGroup((...args)=>args[2],getAlbumImpl);
+export const viewAlbumCard=inGroup((_instance,group)=>group,viewAlbumCardImpl);
+export const proposeTrade=inGroup(group=>group,proposeTradeImpl);
+export const acceptTrade=inGroup(group=>group,acceptTradeImpl);
+export const cancelTrade=inGroup(group=>group,cancelTradeImpl);

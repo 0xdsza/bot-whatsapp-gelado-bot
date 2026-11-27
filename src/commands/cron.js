@@ -14,15 +14,15 @@ const cronCommand = async (message, instance) => {
             return;
         }
 
-        const minutes = parseInt(args[1]);
+        const minutes = Number(args[1]);
 
-        if (isNaN(minutes) || minutes <= 0) {
-            await sendReply(instance, message.key.remoteJid, '⚠️ Por favor, informe um número válido de minutos maior que zero.', message.key.id);
+        if (!Number.isInteger(minutes) || minutes <= 0 || minutes > 525600) {
+            await sendReply(instance, message.key.remoteJid, '⚠️ Por favor, informe um número válido de minutos entre 1 e 525600.', message.key.id);
             return;
         }
 
         // Start the setup flow
-        startCronSetup(message.key.remoteJid, minutes);
+        startCronSetup(message, minutes);
 
         await sendReply(
             instance,

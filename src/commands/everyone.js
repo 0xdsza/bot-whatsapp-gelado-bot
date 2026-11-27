@@ -18,7 +18,7 @@ const everyoneCommand = async (message, instance) => {
 
         // Cria a lista de menções
         // Prioriza o phoneNumber se existir (para grupos que usam LID)
-        const mentions = participants.map(p => p.phoneNumber || p.id);
+        const mentions = participants.map(p => p.phoneNumber || p.id || p.jid || p.lid).filter(Boolean);
         
         const mentionText = mentions.map(jid => {
             const number = jid.split('@')[0];

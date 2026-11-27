@@ -1,12 +1,13 @@
 import { sendReply } from '../services/evolutionApi.js';
+import { getFootballGames } from '../services/sportsService.js';
 
-const sulamericanaCommand = async (message, instance) => {
-    await sendReply(
-        instance,
-        message.key.remoteJid,
-        '⚽ Comando !sulamericana - Integre com sua API de futebol preferida',
-        message.key.id
-    );
-};
-
-export default sulamericanaCommand;
+export default async function sulamericanaCommand(message, instance) {
+    let text;
+    try {
+        text = await getFootballGames('sulamericana');
+    } catch (error) {
+        console.error('Consulta sulamericana:', error.message);
+        text = 'Não consegui consultar a fonte agora. Tente novamente em alguns instantes.';
+    }
+    await sendReply(instance, message.key.remoteJid, text, message.key.id);
+}

@@ -1,5 +1,6 @@
+import { isOwner } from '../services/permissions.js';
 import { sendReply } from '../services/evolutionApi.js';
-import { banUser, unbanUser, checkAdmin } from '../services/imageRankService.js';
+import { banUser, unbanUser } from '../services/imageRankService.js';
 
 const banCommand = async (message, instance, args) => {
     try {
@@ -9,7 +10,7 @@ const banCommand = async (message, instance, args) => {
         const isFromBot = message.key.fromMe === true;
         const requesterNumber = message.key.participant?.replace('@lid', '').replace('@s.whatsapp.net', '') || 
             message.key.remoteJid?.replace('@s.whatsapp.net', '');
-        const isAdmin = isFromBot || await checkAdmin(requesterNumber);
+        const isAdmin = isOwner(message);
         
         if (!isAdmin) {
             await sendReply(

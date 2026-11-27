@@ -17,7 +17,7 @@ const rankValorantCommand = async (message, instance) => {
 
         const [name, tag] = player.split('#');
         //https://vaccie.pythonanywhere.com/mmr/vaccie/666/eu
-        const response = await axios.get(`https://vaccie.pythonanywhere.com/mmr/${name}/${tag}/br`);
+        const response = await axios.get(`https://vaccie.pythonanywhere.com/mmr/${encodeURIComponent(name)}/${encodeURIComponent(tag)}/br`, { timeout: 10000 });
 
         const data = response.data;
         const rankMsg = `🎮 *Valorant Rank: ${data}`
