@@ -1,4 +1,4 @@
-import {quizPoints} from '../src/services/quizScoring.js';
+import {quizPoints,quizPenalty} from '../src/services/quizScoring.js';
 import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -38,7 +38,7 @@ test('erros geram revisão individual, acerto remove a questão e treino não d�
     await assert.rejects(learning.answerReview(message('review@g.us','222'),'A',now+11),/Não há revisão/);
     const result=await learning.answerReview(m,'ABCD'[r.round.answer],now+20);assert.equal(result.correct,true);assert.equal(result.remaining,0);assert.ok(result.explanation);
     await assert.rejects(learning.answerReview(m,'A',now+21),/Não há revisão/);
-    assert.equal((await learning.learningProfile(m)).score.points,0);
+    assert.equal((await learning.learningProfile(m)).score.points,-quizPenalty(round.difficulty));
 });
 test('temporadas viram no mês de Brasília e preservam ranking geral e medalhas sem duplicar',async()=>{
     const m=message('seasons@g.us');const may=Date.parse('2027-06-01T02:59:00Z'),june=Date.parse('2027-06-01T03:01:00Z');
@@ -89,4 +89,14 @@ test('desafio mantém cinco perguntas distintas mesmo com todo o banco já visit
     const group='exhausted@g.us';await learning.inviteChallenge(message(group),'222@s.whatsapp.net');
     const state=await read();state.groups[group].recent=quizQuestions.map(q=>q.id);await fs.writeFile(file,JSON.stringify(state));
     await learning.acceptChallenge(message(group,'222'));assert.equal(new Set((await read()).groups[group].challenge.questionIds).size,5);
+});
+test('desafio desconta erro ao fechar a rodada, sem duplicar nem penalizar ausência',async()=>{
+    const group='challenge-penalty@g.us',now=Date.now();await learning.inviteChallenge(message(group),'222@s.whatsapp.net',now);await learning.acceptChallenge(message(group,'222'),now+1);
+    const q=(await read()).groups[group].challenge.round;const wrong='ABCD'[(q.answer+1)%4];
+    await learning.answerChallenge(message(group),wrong,now+2);
+    assert.equal((await read()).groups[group].scores['111@s.whatsapp.net'],undefined);
+    await learning.runLearningTimers({now:now+62000,send:async()=>{},instance:'general'});
+    let g=(await read()).groups[group];assert.equal(g.scores['111@s.whatsapp.net'].points,-quizPenalty(q.difficulty));assert.equal(g.challenge.players[0].points,-quizPenalty(q.difficulty));assert.equal(g.scores['222@s.whatsapp.net'],undefined);
+    await learning.runLearningTimers({now:now+62001,send:async()=>{},instance:'general'});
+    g=(await read()).groups[group];assert.equal(g.scores['111@s.whatsapp.net'].points,-quizPenalty(q.difficulty));
 });

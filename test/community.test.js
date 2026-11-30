@@ -61,7 +61,7 @@ test('quiz mantém rodada aberta, dá uma tentativa e premia um único vencedor 
     await assert.rejects(()=>community.answerQuiz(message('quiz@g.us','111'),correct,now+2000),/já respondeu/);
     const results=await Promise.allSettled([community.answerQuiz(message('quiz@g.us','222'),correct,now+3000),community.answerQuiz(message('quiz@g.us','333'),correct,now+3000)]);
     assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
-    const ranking=await community.quizRanking('quiz@g.us');assert.equal(ranking.length,1);assert.equal(ranking[0].points,quizPoints(first.round.difficulty));assert.equal((await community.quizRanking('other@g.us')).length,0);
+    const ranking=await community.quizRanking('quiz@g.us');assert.equal(ranking.length,2);assert.equal(ranking[0].points,quizPoints(first.round.difficulty));assert.equal((await community.quizRanking('other@g.us')).length,0);
     const child=spawnSync(process.execPath,['--input-type=module','-e',"import {quizRanking} from './src/services/communityService.js'; console.log((await quizRanking('quiz@g.us'))[0].points);"],{encoding:'utf8',env:process.env});assert.equal(child.status,0,child.stderr);assert.equal(child.stdout.trim(),String(quizPoints(first.round.difficulty)));
 });
 test('quiz expirado anuncia resposta uma única vez e não concede pontos',async()=>{

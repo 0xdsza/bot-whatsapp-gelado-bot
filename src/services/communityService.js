@@ -1,5 +1,5 @@
-import {quizDifficulty,quizPoints} from './quizScoring.js';
-import {quizFilter,selectLearningQuestion,buildQuestion,recordQuizAttempt,awardQuizPoints,explanationText,runLearningTimers} from './learningService.js';
+import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
+import {quizFilter,selectLearningQuestion,buildQuestion,recordQuizAttempt,awardQuizPoints,penalizeQuizPoints,explanationText,runLearningTimers} from './learningService.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { jsonStore, serialWork } from './storage.js';
 import { actorId, groupAllows, recordEvent } from './operationsService.js';
@@ -57,7 +57,7 @@ export function selectQuizQuestion(recent = [], lastCategory, pick = randomInt) 
     return choices[pick(choices.length)];
 }
 export function formatQuestion(round,now=Date.now()){
-    return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${quizDifficulty(round.difficulty)}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
+    return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${quizDifficulty(round.difficulty)}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos • Erro: −${quizPenalty(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
 }
 export async function startQuiz(message,now=Date.now(),options){
     return store.update(s=>{
@@ -83,7 +83,7 @@ export async function answerQuiz(message,letter,now=Date.now()){
         round.attempts[actor]=answer;
         const correct='ABCD'.indexOf(answer)===round.answer;
         recordQuizAttempt(g,actor,displayName(message),round,correct,now);
-        if(!correct)return {correct:false};
+        if(!correct){const score=penalizeQuizPoints(g,actor,displayName(message),now,round);return {correct:false,lost:score.lost,points:score.points};}
         round.status='answered';round.winner=actor;
         const score=awardQuizPoints(g,actor,displayName(message),now,round);
         return {correct:true,name:score.name,points:score.points,awarded:score.awarded,answer:round.options[round.answer],explanation:explanationText(round)};

@@ -7,3 +7,5 @@ export function quizDifficulty(value='Difícil'){
     throw new Error('Nível de quiz inválido.');
 }
 export const quizPoints=value=>({'Fácil':4,'Médio':7,'Difícil':10})[quizDifficulty(value)];
+
+export const quizPenalty=value=>({'Fácil':3,'Médio':2,'Difícil':1})[quizDifficulty(value)];

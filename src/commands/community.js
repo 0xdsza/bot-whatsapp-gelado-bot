@@ -55,7 +55,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
     }
     if(/^[abcd]$/.test(action||'')){
         const result=await answerQuiz(message,action);
-        await reply(message,instance,result.correct?`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • Total: ${result.points}\nEnvie !quiz para outra rodada.`:'❌ Não foi dessa vez. Sua tentativa nesta rodada já foi usada. Aguarde o resultado ou a próxima pergunta.');return;
+        await reply(message,instance,result.correct?`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • Total: ${result.points}\nEnvie !quiz para outra rodada.`:`❌ Não foi dessa vez. −${result.lost} ponto(s) • Total: ${result.points}.\nSua tentativa nesta rodada já foi usada. Aguarde o resultado ou a próxima pergunta.`);return;
     }
     if(action==='temas'){
         await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade medio\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos três níveis.');return;

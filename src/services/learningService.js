@@ -1,4 +1,4 @@
-import {quizDifficulty,quizPoints} from './quizScoring.js';
+import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
 import {quizQuestions} from '../content/quizQuestions.js';
@@ -46,13 +46,20 @@ export function recordQuizAttempt(g,actor,name,round,correct,now=Date.now()){
     if(!correct&&!review.wrongIds.includes(round.questionId))review.wrongIds.push(round.questionId);
     if(correct)review.wrongIds=review.wrongIds.filter(id=>id!==round.questionId);
 }
+function applyQuizDelta(g,actor,name,delta,correct,now){
+    closeSeasons(g,now);
+    const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points+=delta;score.wins+=Number(correct);
+    const season=g.seasons[monthKey(now)] ||= {scores:{},startedAt:now};
+    const monthly=season.scores[actor] ||= {name,points:0,wins:0};monthly.name=name;monthly.points+=delta;monthly.wins+=Number(correct);
+    return {...score,delta};
+}
 export function awardQuizPoints(g,actor,name,now=Date.now(),round){
     const awarded=quizPoints(round?.difficulty);
-    closeSeasons(g,now);
-    const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points+=awarded;score.wins++;
-    const season=g.seasons[monthKey(now)] ||= {scores:{},startedAt:now};
-    const monthly=season.scores[actor] ||= {name,points:0,wins:0};monthly.name=name;monthly.points+=awarded;monthly.wins++;
-    return {...score,awarded};
+    return {...applyQuizDelta(g,actor,name,awarded,true,now),awarded};
+}
+export function penalizeQuizPoints(g,actor,name,now=Date.now(),round){
+    const lost=quizPenalty(round?.difficulty);
+    return {...applyQuizDelta(g,actor,name,-lost,false,now),lost};
 }
 export async function seasonRanking(group,month=monthKey(),now=Date.now()){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new InputError('Use o mês no formato AAAA-MM.');
@@ -87,15 +94,18 @@ async function challengeNumber(message){
 const challengeStatus=c=>c&&['invited','playing'].includes(c.status);
 export function formatChallenge(c,now=Date.now()){
     const r=c.round;
-    return `⚔️ *Desafio • pergunta ${c.index+1}/5*\n${c.players.map(p=>`${p.name}: ${p.points}`).join(' × ')}\n\n${r.category} • ${r.difficulty} • ${quizPoints(r.difficulty)} pontos por acerto\n${r.text}\n\n${r.options.map((o,i)=>`${'ABCD'[i]}) ${o}`).join('\n')}\n\n!desafio A, B, C ou D • Uma resposta por participante.\n⏳ ${Math.max(0,Math.ceil((r.expiresAt-now)/1000))}s. A resposta só aparece após ambos responderem ou acabar o tempo.`;
+    return `⚔️ *Desafio • pergunta ${c.index+1}/5*\n${c.players.map(p=>`${p.name}: ${p.points}`).join(' × ')}\n\n${r.category} • ${r.difficulty} • +${quizPoints(r.difficulty)} por acerto / −${quizPenalty(r.difficulty)} por erro\n${r.text}\n\n${r.options.map((o,i)=>`${'ABCD'[i]}) ${o}`).join('\n')}\n\n!desafio A, B, C ou D • Uma resposta por participante.\n⏳ ${Math.max(0,Math.ceil((r.expiresAt-now)/1000))}s. A resposta só aparece após ambos responderem ou acabar o tempo.`;
 }
 function advanceChallenge(g,c,now){
     const r=c.round;let summary=`Resposta: ${'ABCD'[r.answer]}) ${r.options[r.answer]}\n💡 ${explanationText(r)}`;
     for(const p of c.players){const answer=r.attempts[p.number];if(answer===undefined)continue;const correct=answer===r.answer;
-        recordQuizAttempt(g,p.actor,p.name,r,correct,now);if(correct){p.points+=quizPoints(r.difficulty);p.correct=(p.correct||0)+1;awardQuizPoints(g,p.actor,p.name,now,r);}}
+        recordQuizAttempt(g,p.actor,p.name,r,correct,now);
+        const delta=correct?quizPoints(r.difficulty):-quizPenalty(r.difficulty);p.points+=delta;
+        if(correct){p.correct=(p.correct||0)+1;awardQuizPoints(g,p.actor,p.name,now,r);}else penalizeQuizPoints(g,p.actor,p.name,now,r);
+        summary+=`\n${p.name}: ${delta>0?'+':''}${delta} pontos.`;}
     if(c.index===4){c.status='finished';c.finishedAt=now;const [a,b]=c.players;const winner=a.points===b.points?null:a.points>b.points?a:b;
         for(const p of c.players){const stats=g.stats[p.actor] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
-        return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nAcertos: fácil +4, médio +7, difícil +10. Os mesmos pontos entram no quiz e na temporada.`;
+        return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nAcertos: fácil +4, médio +7, difícil +10. Erros: fácil −3, médio −2, difícil −1. Os mesmos valores entram no quiz e na temporada.`;
     }
     c.index++;c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[c.index]),now);
     return summary+'\n\n'+formatChallenge(c,now);

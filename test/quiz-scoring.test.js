@@ -50,3 +50,19 @@ test('reset global é explícito, idempotente e preserva estudo, cartas e histó
     assert.equal((await learning.resetQuizScores({id:'test-new-scoring',now:now+1000})).alreadyDone,true);
     assert.equal((await communityStore.read()).groups['reset-a@g.us'].scores['111'].points,7);
 });
+test('erro desconta 3/2/1 uma única vez no geral e no mês, permitindo saldo negativo',async()=>{
+    const {quizPenalty}=await import('../src/services/quizScoring.js');
+    let now=Date.now();
+    for(const [level,loss]of [['facil',3],['medio',2],['dificil',1]]){
+        const group='penalty-'+level+'@g.us';const {round}=await community.startQuiz(m(group),now,{theme:'geral',difficulty:level});
+        assert.equal(quizPenalty(round.difficulty),loss);
+        const wrong='ABCD'[(round.answer+1)%4];
+        const result=await community.answerQuiz(m(group),wrong,now+1);assert.equal(result.correct,false);assert.equal(result.lost,loss);assert.equal(result.points,-loss);
+        await assert.rejects(community.answerQuiz(m(group),wrong,now+2),/já respondeu/);
+        await assert.rejects(community.answerQuiz(m(group),'Z',now+2),/Responda/);
+        const score=(await community.quizRanking(group))[0];assert.equal(score.points,-loss);assert.equal(score.wins,0);
+        assert.equal((await learning.seasonRanking(group,learning.monthKey(now),now)).scores[0].points,-loss);
+        const review=await learning.startReview(m(group),now+3);await learning.answerReview(m(group),'ABCD'[(review.round.answer+1)%4],now+4);
+        assert.equal((await community.quizRanking(group))[0].points,-loss);now+=1000;
+    }
+});

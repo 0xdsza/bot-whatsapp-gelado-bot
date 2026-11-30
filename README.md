@@ -247,3 +247,7 @@ Fácil vale **4**, médio vale **7** e difícil vale **10 pontos**. Isso vale no
 O reset solicitado é executado uma única vez, com o bot parado, por `node scripts/reset-quiz-scores.js --confirmar --id quiz-pontos-20261130`. Ele limpa a pontuação geral de todos os grupos e as temporadas abertas, cancela rodadas/desafios em andamento e preserva cartas, saldos de random/reações, permissões, estudo e temporadas históricas já encerradas. O marcador em `community.json` impede que repetir o mesmo ID apague pontos conquistados depois. O reset não roda automaticamente ao iniciar o bot.
 
 Perguntas dos jogos conferidas em páginas oficiais da Riot: [guia de LoL](https://www.leagueoflegends.com/pt-br/how-to-play/), [campeões de LoL](https://www.leagueoflegends.com/pt-br/champions/), [guia de VALORANT](https://playvalorant.com/pt-br/news/announcements/beginners-guide/) e [agentes de VALORANT](https://playvalorant.com/pt-br/agents/). Evitamos preços, números de balanceamento e contagens de personagens que mudam com atualizações.
+
+### Penalidade por erro
+
+Uma resposta errada no quiz ou desafio desconta 3 pontos no nível fácil, 2 no médio e 1 no difícil, tanto do ranking geral quanto da temporada. O placar do desafio recebe o mesmo desconto, ao fechar a pergunta, sem revelar o resultado antes de ambos responderem. O saldo pode ficar negativo. Tentativas repetidas e respostas inválidas não descontam novamente; não responder não gera penalidade. A revisão continua sem ganhos nem perdas. Esta atualização não executa outro reset.
