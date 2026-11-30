@@ -73,12 +73,31 @@ export async function startQuiz(message,now=Date.now(),options){
         return {round:g.round,existing:false};
     });
 }
-export async function answerQuiz(message,letter,now=Date.now()){
+export const quizPollOptions=round=>round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`.slice(0,100));
+export const quizPollName=round=>`🧠 ${round.text}`.slice(0,255);
+export function formatPollIntro(round,now=Date.now()){
+    return `🧠 *Quiz do grupo*${round.category?` • ${round.category} • ${quizDifficulty(round.difficulty)}`:''}\n\nVote na enquete ou responda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa: vale o primeiro voto, trocar depois não conta.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos • Erro: −${quizPenalty(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
+}
+// Liga a enquete enviada à rodada; só vale se a mesma rodada ainda estiver aberta.
+export async function attachQuizPoll(group,roundId,pollId,options){
+    return store.update(s=>{const r=groupState(s,group).round;if(!r||r.id!==roundId||r.status!=='open')return false;r.poll={id:pollId,options};return true;});
+}
+// Converte um voto (já descriptografado pela API) na letra da rodada aberta.
+export async function quizPollVote(group,update,now=Date.now()){
+    const round=(await store.read()).groups[group]?.round;const pollId=update?.pollCreationMessageKey?.id;
+    if(!pollId||!round?.poll||round.poll.id!==pollId||round.status!=='open'||round.expiresAt<=now)return null;
+    const selected=update.vote?.selectedOptions||[];
+    if(!selected.length){if(update.vote?.encPayload)console.warn('Voto do quiz sem opção legível; verifique o cache de enquetes do WhatsMiau.');return null;}
+    const index=round.poll.options.indexOf(selected[0]);
+    return index>=0?{letter:'ABCD'[index],pollId}:null;
+}
+export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
     const answer=String(letter).toUpperCase();if(!/^[ABCD]$/.test(answer))throw new InputError('Responda com !quiz A, B, C ou D.');
     return store.update(s=>{
         const g=groupState(s,message.key.remoteJid);const round=g.round;const actor=messageActor(message);
         if(!round||round.status!=='open')throw new InputError('Não há pergunta aberta. Envie !quiz para começar.');
         if(round.expiresAt<=now)throw new InputError('O tempo dessa pergunta acabou. Envie !quiz para iniciar outra.');
+        if(pollId&&round.poll?.id!==pollId)throw new InputError('Essa enquete não é a pergunta aberta. Vote na enquete mais recente.');
         if(Object.hasOwn(round.attempts,actor))throw new InputError('Você já respondeu esta pergunta. Aguarde a próxima rodada.');
         round.attempts[actor]=answer;
         const correct='ABCD'.indexOf(answer)===round.answer;

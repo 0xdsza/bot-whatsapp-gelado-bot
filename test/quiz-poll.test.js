@@ -1,0 +1,48 @@
+import test,{mock} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';
+process.env.BOT_DATA_DIR=await fs.mkdtemp(path.join(os.tmpdir(),'bot-quiz-poll-'));process.env.BOT_NO_LISTEN='true';process.env.BOT_OWNER_IDS='';
+const owner='5522991013760',sent=[],polls=[];let pollFails=false;
+const reply=async(instance,group,text)=>{sent.push({group,text});return {key:{id:crypto.randomUUID()}};};
+const sendPoll=async(instance,group,name,values)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,id});return {key:{id}};};
+mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage:reply,sendImage:reply,sendPoll,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
+const {processMessage}=await import('../src/index.js');
+const {communityStore}=await import('../src/services/communityStore.js');
+const cards=await import('../src/services/imageRankService.js');
+const key=(user,group)=>({remoteJid:group,participant:user+'@s.whatsapp.net',fromMe:false,id:crypto.randomUUID()});
+const run=(text,user,group)=>processMessage({key:key(user,group),message:{conversation:text},pushName:'Pessoa '+user},'general');
+const vote=(user,group,pollId,selectedOptions)=>processMessage({key:key(user,group),messageType:'pollUpdateMessage',pushName:'Pessoa '+user,message:{pollUpdateMessage:{pollCreationMessageKey:{id:pollId,fromMe:true},vote:{encPayload:'x',encIv:'y',selectedOptions}}}},'general');
+const round=async group=>(await communityStore.read()).groups[group]?.round;
+const score=async(group,user)=>Object.values((await communityStore.read()).groups[group]?.scores||{}).find(s=>s.name==='Pessoa '+user);
+test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
+
+test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async()=>{
+    const group='poll@g.us';await run('!quiz','111',group);
+    const poll=polls.at(-1);const r=await round(group);
+    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.ok(poll.name.includes(r.text));
+    assert.deepEqual(r.poll,{id:poll.id,options:poll.values});assert.match(sent.at(-1).text,/Vote na enquete/);
+    const wrong=poll.values.find((_,i)=>i!==r.answer),right=poll.values[r.answer];
+    await vote('111',group,poll.id,[wrong]);assert.match(sent.at(-1).text,/Não foi dessa vez/);
+    const before=await score(group,'111');
+    // Trocar o voto não vale como nova tentativa.
+    await new Promise(resolve=>setTimeout(resolve,1100));await vote('111',group,poll.id,[right]);
+    assert.match(sent.at(-1).text,/já respondeu/);assert.deepEqual(await score(group,'111'),before);
+    const count=sent.length;
+    await vote('222',group,'OUTRA-ENQUETE',[right]);await vote('222',group,poll.id,[]);await vote('222',group,poll.id,['opção inexistente']);
+    assert.equal(sent.length,count,'votos de outras enquetes, removidos ou ilegíveis são ignorados');
+    await vote('222',group,poll.id,[right]);assert.match(sent.at(-1).text,/acertou/);assert.equal((await round(group)).winner,'222@s.whatsapp.net');
+    const after=sent.length;await vote('333',group,poll.id,[right]);assert.equal(sent.length,after,'rodada encerrada ignora votos');
+});
+test('voto de banido é bloqueado e !unban libera',async()=>{
+    const group='poll-ban@g.us';
+    await cards.banUser('444','teste','permanent',['900004']);
+    await run('!quiz','111',group);const poll=polls.at(-1);const r=await round(group);
+    await vote('444',group,poll.id,[poll.values[r.answer]]);assert.match(sent.at(-1).text,/banido/);assert.equal((await round(group)).status,'open');
+    await processMessage({key:key(owner,group),message:{conversation:'!unban @pessoa'},contextInfo:{mentionedJid:['900004@lid']},pushName:'Dono'},'general');
+    assert.equal(await cards.checkBan(['444','900004']),null);
+    await vote('444',group,poll.id,[poll.values[r.answer]]);assert.match(sent.at(-1).text,/acertou/);
+});
+test('falha ao enviar enquete mantém a pergunta em texto',async()=>{
+    pollFails=true;const group='poll-fallback@g.us';await run('!quiz','111',group);pollFails=false;
+    assert.match(sent.at(-1).text,/Responda com \*!quiz A\*/);assert.match(sent.at(-1).text,/A\) /);assert.equal((await round(group)).poll,undefined);
+});

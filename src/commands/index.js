@@ -51,7 +51,7 @@ import admCommand from './adm.js';
 import { getCustomCommand } from '../services/customCommandService.js';
 
 export const commands = {
-    pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,
+    pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,unban:banCommand,
     revisao:reviewCommand,desafio:challengeCommand,temporada:seasonCommand,album:albumCommand,trocar:tradeCommand,
     enquete:enqueteCommand,lembrete:lembreteCommand,aniversario:aniversarioCommand,sorteio:sorteioCommand,quiz:quizCommand,
     'ajuda': helpCommand,

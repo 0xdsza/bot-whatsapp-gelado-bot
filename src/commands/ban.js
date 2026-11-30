@@ -8,10 +8,11 @@ export default async function banCommand(message,instance,args=[],commandName){
     if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
     if(!isOwner(message)){await reply('🔒 Apenas o superadmin do bot pode banir ou desbanir.');return;}
     const command=commandName?'!'+commandName:(message.message?.conversation||message.message?.extendedTextMessage?.text||'').trim().split(/\s+/)[0]?.toLowerCase();
-    const remove=command==='!desbanir'||['unban','desbanir'].includes(args[0]?.toLowerCase());
-    const offset=remove&&command!=='!desbanir'?1:0;
+    const direct=['!desbanir','!unban'].includes(command);
+    const remove=direct||['unban','desbanir'].includes(args[0]?.toLowerCase());
+    const offset=remove&&!direct?1:0;
     const raw=mentions(message)[0]||(/^\d{8,15}$/.test(args[offset]||'')?`${args[offset]}@s.whatsapp.net`:null);
-    if(!raw){await reply('🔨 *Ban global do bot*\n!ban @pessoa perm motivo\n!ban @pessoa 24 motivo\n!ban @pessoa (permanente)\n!desbanir @pessoa ou !ban unban @pessoa\nO contato fica bloqueado em todos os grupos.');return;}
+    if(!raw){await reply('🔨 *Ban global do bot*\n!ban @pessoa perm motivo\n!ban @pessoa 24 motivo\n!ban @pessoa (permanente)\n!unban @pessoa ou !desbanir @pessoa\nO contato fica bloqueado em todos os grupos.');return;}
     if(!normalizedJid(raw)){await reply('Mencione uma pessoa válida ou informe seu telefone com DDI.');return;}
     let target;
     try{target=await resolveGroupIdentity(message.key.remoteJid,raw,instance,{refresh:true});}

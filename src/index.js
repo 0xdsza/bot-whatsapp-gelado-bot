@@ -12,7 +12,7 @@ import { handleImageRegistrationStep, handleReaction } from './services/imageRan
 
 import { installErrorLog } from './services/loggingService.js';
 import { mountAdmin } from './services/adminService.js';
-import { startCommunityTimers } from './services/communityService.js';
+import { startCommunityTimers, quizPollVote } from './services/communityService.js';
 import { startMonitoring } from './services/monitorService.js';
 import { startBackups } from './services/backupService.js';
 import { startScheduler } from './services/cronService.js';
@@ -228,6 +228,14 @@ app.post('/webhook', (req, res, next) => {
 export async function processMessage(message, instance) {
     const remoteJid=message.key?.remoteJid;
     if (!remoteJid?.endsWith('@g.us')) return;
+    // Voto na enquete do quiz vira "!quiz X" e segue o mesmo caminho de um comando digitado.
+    const pollUpdate=unwrapMessageContent(message.message).pollUpdateMessage;
+    if (pollUpdate) {
+        const vote=await quizPollVote(remoteJid,pollUpdate);
+        if (!vote) return;
+        message.message={conversation:`!quiz ${vote.letter}`};
+        message.quizPollId=vote.pollId;
+    }
     const contentNode=unwrapMessageContent(message.message);
     const incomingText=getMessageText(contentNode).trim();
     // WhatsMiau pode emitir primeiro um envelope unknown vazio e, depois,

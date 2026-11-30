@@ -63,7 +63,7 @@ const helpCommand = async (message, instance) => {
 
 🧠 *Quiz*
 • !quiz - Abre uma pergunta por 60 segundos
-• !quiz A - Responde (A, B, C ou D)
+• !quiz A - Responde (A, B, C ou D) ou vote na enquete
 • !quiz ranking - Ranking deste grupo
 
 🎲 *Jogos*
@@ -102,7 +102,7 @@ const helpCommand = async (message, instance) => {
 • !bot status - Consulta o estado do grupo
 • !ban @pessoa perm motivo - Bloqueia o contato em todos os grupos
 • !ban @pessoa 24 motivo - Bloqueia por horas
-• !desbanir @pessoa - Libera o contato
+• !unban @pessoa (ou !desbanir) - Libera o contato
 
 🛠️ *Personalizados*
 ${customCommandsList}

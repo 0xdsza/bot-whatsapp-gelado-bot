@@ -1,0 +1,43 @@
+--- a/lib/whatsmiau/send_more.go	2026-11-26 14:19:09.930941746 +0100
++++ b/lib/whatsmiau/send_more.go	2026-11-30 19:14:29.373102018 +0100
+@@ -395,6 +395,7 @@
+ 	if err != nil {
+ 		return nil, err
+ 	}
++	storeSentPollOptions(resolved.ToNonAD().String(), res.ID, data.Values)
+ 
+ 	return &SendPollResponse{ID: res.ID, CreatedAt: res.Timestamp}, nil
+ }
+--- /dev/null	2026-11-05 06:26:38.878210175 +0100
++++ b/lib/whatsmiau/poll_cache.go	2026-11-30 19:14:29.351102209 +0100
+@@ -0,0 +1,30 @@
++package whatsmiau
++
++import (
++	"context"
++	"crypto/sha256"
++	"encoding/json"
++	"time"
++
++	"github.com/verbeux-ai/whatsmiau/services"
++	"go.uber.org/zap"
++)
++
++// storeSentPollOptions caches option hashes for polls sent through the API.
++// whatsmeow does not emit events for messages sent by this device, so without
++// this the vote handler cannot map decrypted hashes back to option names.
++func storeSentPollOptions(chatJid, messageID string, names []string) {
++	entry := PollCreationEntry{Options: make([]PollOptionHash, len(names)), CreatedAt: time.Now()}
++	for i, name := range names {
++		entry.Options[i] = PollOptionHash{Name: name, Hash: sha256.Sum256([]byte(name))}
++	}
++	data, err := json.Marshal(entry)
++	if err != nil {
++		zap.L().Error("failed to marshal sent poll entry", zap.Error(err))
++		return
++	}
++	cacheKey := "poll:cache:" + chatJid + ":" + messageID
++	if err := services.Redis().Set(context.Background(), cacheKey, data, 7*24*time.Hour).Err(); err != nil {
++		zap.L().Error("failed to store sent poll in redis", zap.Error(err), zap.String("cache_key", cacheKey))
++	}
++}

@@ -189,7 +189,7 @@ Para figurinhas sem áudio, use `!sticker` normalmente.
 - `!lembrete 30m mensagem`: lembrete direto; aceita m, h ou d (1 minuto a 365 dias), até dez pendentes por pessoa/grupo. `!lembrete listar` e `!lembrete cancelar ID` gerenciam os próprios lembretes. O dono pode cancelar qualquer lembrete do grupo pelo ID ou pelo painel.
 - `!aniversario cadastrar DD/MM`: registra a própria data naquele grupo; `!aniversario lista` e `!aniversario remover`. Parabéns às 9h de Brasília, uma vez por pessoa/ano; se o bot voltar após as 9h, ainda verifica os aniversários do dia. Em anos sem 29/02, comemora em 28/02. Avisos respeitam os grupos e comandos habilitados.
 - `!sorteio @pessoa1 @pessoa2`: sorteio com aleatoriedade criptográfica entre os mencionados, sem duplicatas.
-- `!quiz`: pergunta por 60 segundos; `!quiz A` (A/B/C/D) responde. Uma tentativa por pessoa; o primeiro acerto encerra a rodada e ganha 4, 7 ou 10 pontos conforme o nível. `!quiz ranking` mostra o top 10 exclusivo daquele grupo; `!quiz parar` exige administrador real ou dono. Banco local de 228 perguntas, sem API paga.
+- `!quiz`: pergunta por 60 segundos, enviada como enquete nativa; votar na enquete ou usar `!quiz A` (A/B/C/D) responde. Vale o primeiro voto: trocar o voto depois não muda a resposta. Se a enquete falhar, a pergunta sai em texto como antes. Votos só são lidos com o patch `poll-cache` do WhatsMiau (ver `integrations/whatsmiau/`). Uma tentativa por pessoa; o primeiro acerto encerra a rodada e ganha 4, 7 ou 10 pontos conforme o nível. `!quiz ranking` mostra o top 10 exclusivo daquele grupo; `!quiz parar` exige administrador real ou dono. Banco local de 228 perguntas, sem API paga.
 
 Lembretes usam a fila persistente de agendamentos e obedecem à permissão de
 `lembrete`, independentemente de `cron`. Aniversários e pontuação ficam em
@@ -261,7 +261,7 @@ O telefone `5522991013760` é superadmin em `src/config.js`, mesmo quando a mens
 - `!bot pausar`, `!bot continuar` e `!bot status` são alternativas.
 - `!ban @pessoa perm motivo` ou simplesmente `!ban @pessoa`: ban global permanente do bot.
 - `!ban @pessoa 24 motivo`: ban global por horas inteiras (1 a 87600).
-- `!desbanir @pessoa` ou `!ban unban @pessoa`: remove o ban global.
+- `!unban @pessoa`, `!desbanir @pessoa` ou `!ban unban @pessoa`: remove o ban global.
 
 O ban impede comandos, respostas de quiz/desafio, reações de votação e continuação de fluxos por mídia, inclusive em outros grupos. Telefone e LID são gravados juntos, permitindo verificar o bloqueio após reiniciar. Bans antigos são reconhecidos pelo vínculo confirmado pela API e enriquecidos sem alterar seu prazo. Bans temporários expiram automaticamente. O superadmin está protegido contra ban; administradores de grupo não ganham acesso aos controles globais. Banir não remove a pessoa do grupo do WhatsApp.
 

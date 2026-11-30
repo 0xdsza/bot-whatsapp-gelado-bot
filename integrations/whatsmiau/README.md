@@ -53,3 +53,14 @@ incluindo seleção apenas das instâncias indicadas, preservação de proxy e c
 HTTP IPv4 local (com rejeição de destino IPv6). A verificação inicial manteve os
 14 cadastros e as mesmas três instâncias abertas. A latência percebida deve ser
 acompanhada com tráfego real; não há garantia de eliminar atrasos do WhatsApp.
+
+### Cache de enquetes enviadas pela API (30/11/2026)
+
+`poll-cache.patch` grava no Redis (`poll:cache:<chat>:<id>`, 7 dias) os hashes das
+opções de enquetes enviadas por `/v1/message/sendPoll`. O whatsmeow não gera
+evento para mensagens enviadas pelo próprio aparelho, então antes o cache só existia
+para enquetes de outras pessoas e os votos nas enquetes do bot chegavam no webhook
+sem `selectedOptions`. Com o patch, o voto chega em `messages.upsert` com
+`message.pollUpdateMessage.vote.selectedOptions` contendo o nome da opção, que o
+bot usa para responder o `!quiz` por enquete. Enquetes enviadas antes do patch
+continuam sem votos legíveis.

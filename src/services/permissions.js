@@ -1,7 +1,7 @@
 import {SUPERADMIN_NUMBERS} from '../config.js';
 import {messageIdentity,normalizedJid,prepareMessageIdentity} from './messageIdentityService.js';
 import { getGroupMetadata } from './evolutionApi.js';
-export const ownerCommands = new Set(['ban', 'desbanir', 'clear', 'make', 'pausar', 'continuar', 'retomar', 'bot']);
+export const ownerCommands = new Set(['ban', 'desbanir', 'unban', 'clear', 'make', 'pausar', 'continuar', 'retomar', 'bot']);
 export const groupAdminCommands = new Set(['everyone', 'cron']);
 export function isOwner(message) {
     if (message.key?.fromMe === true) return true;

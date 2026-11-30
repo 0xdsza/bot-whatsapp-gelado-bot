@@ -1,8 +1,9 @@
 import {quizThemes} from '../services/learningService.js';
 import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
+import { recordEvent } from '../services/operationsService.js';
 import { isOwner,isGroupAdmin } from '../services/permissions.js';
 import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
-import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,answerQuiz,quizRanking,stopQuiz,formatQuestion } from '../services/communityService.js';
+import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll } from '../services/communityService.js';
 const reply=(message,instance,text)=>sendReply(instance,message.key.remoteJid,text,message.key.id);
 const safe=handler=>async(message,instance,args)=>{try{await handler(message,instance,args);}catch(error){if(error instanceof InputError)await reply(message,instance,error.message);else throw error;}};
 const fullText=message=>message.message?.conversation||message.message?.extendedTextMessage?.text||message.message?.imageMessage?.caption||message.message?.videoMessage?.caption||'';
@@ -54,7 +55,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
         await stopQuiz(message.key.remoteJid);await reply(message,instance,'Quiz encerrado pelo administrador.');return;
     }
     if(/^[abcd]$/.test(action||'')){
-        const result=await answerQuiz(message,action);
+        const result=await answerQuiz(message,action,Date.now(),{pollId:message.quizPollId});
         await reply(message,instance,result.correct?`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • Total: ${result.points}\nEnvie !quiz para outra rodada.`:`❌ Não foi dessa vez. −${result.lost} ponto(s) • Total: ${result.points}.\nSua tentativa nesta rodada já foi usada. Aguarde o resultado ou a próxima pergunta.`);return;
     }
     if(action==='temas'){
@@ -71,5 +72,19 @@ export const quizCommand=safe(async(message,instance,args)=>{
         options={difficulty:args[1]==='todos'?null:args[1]};
     }else if(action==='aleatorio')options={theme:null,difficulty:null};
     else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz ranking ou !quiz parar.');
-    const result=await startQuiz(message,Date.now(),options);await reply(message,instance,(result.existing?'Já existe uma pergunta aberta. Conclua esta rodada antes de mudar o filtro.\n\n':'')+formatQuestion(result.round));
+    const result=await startQuiz(message,Date.now(),options);
+    if(!result.existing&&await sendQuizPoll(message,instance,result.round)){await reply(message,instance,formatPollIntro(result.round));return;}
+    await reply(message,instance,(result.existing?'Já existe uma pergunta aberta. Conclua esta rodada antes de mudar o filtro.\n\n':'')+formatQuestion(result.round));
 });
+// A enquete é opcional: se a API falhar, a pergunta segue em texto com !quiz A.
+async function sendQuizPoll(message,instance,round){
+    const group=message.key.remoteJid;const options=quizPollOptions(round);
+    try{
+        const sent=await sendPoll(instance,group,quizPollName(round),options);const id=sent?.key?.id;
+        return !!id&&await attachQuizPoll(group,round.id,id,options);
+    }catch(error){
+        console.error('Falha ao enviar enquete do quiz:',error.response?.data||error.message);
+        await recordEvent('error','Falha ao enviar enquete do quiz; pergunta enviada em texto.');
+        return false;
+    }
+}
