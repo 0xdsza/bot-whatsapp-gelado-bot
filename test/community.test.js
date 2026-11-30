@@ -1,3 +1,5 @@
+import {quizPoints} from '../src/services/quizScoring.js';
+import {quizQuestions} from '../src/content/quizQuestions.js';
 import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
@@ -59,8 +61,8 @@ test('quiz mantém rodada aberta, dá uma tentativa e premia um único vencedor 
     await assert.rejects(()=>community.answerQuiz(message('quiz@g.us','111'),correct,now+2000),/já respondeu/);
     const results=await Promise.allSettled([community.answerQuiz(message('quiz@g.us','222'),correct,now+3000),community.answerQuiz(message('quiz@g.us','333'),correct,now+3000)]);
     assert.equal(results.filter(r=>r.status==='fulfilled').length,1);
-    const ranking=await community.quizRanking('quiz@g.us');assert.equal(ranking.length,1);assert.equal(ranking[0].points,10);assert.equal((await community.quizRanking('other@g.us')).length,0);
-    const child=spawnSync(process.execPath,['--input-type=module','-e',"import {quizRanking} from './src/services/communityService.js'; console.log((await quizRanking('quiz@g.us'))[0].points);"],{encoding:'utf8',env:process.env});assert.equal(child.status,0,child.stderr);assert.equal(child.stdout.trim(),'10');
+    const ranking=await community.quizRanking('quiz@g.us');assert.equal(ranking.length,1);assert.equal(ranking[0].points,quizPoints(first.round.difficulty));assert.equal((await community.quizRanking('other@g.us')).length,0);
+    const child=spawnSync(process.execPath,['--input-type=module','-e',"import {quizRanking} from './src/services/communityService.js'; console.log((await quizRanking('quiz@g.us'))[0].points);"],{encoding:'utf8',env:process.env});assert.equal(child.status,0,child.stderr);assert.equal(child.stdout.trim(),String(quizPoints(first.round.difficulty)));
 });
 test('quiz expirado anuncia resposta uma única vez e não concede pontos',async()=>{
     const now=Date.now();await community.startQuiz(message('timeout@g.us'),now);
@@ -74,15 +76,15 @@ test('reinício marca aniversário em envio como incerto sem repetir parabéns',
     assert.equal(await community.recoverCommunityTimers(),1);
     const recovered=JSON.parse(await fs.readFile(file,'utf8'));assert.equal(recovered.groups['birth@g.us'].birthdayDelivery['2030:111'].state,'uncertain');
 });
-test('banco difícil tem 128 perguntas únicas e alterna temas sem repetir antes de esgotar',async()=>{
+test('banco variado tem 228 perguntas únicas e alterna temas sem repetir antes de esgotar',async()=>{
     const {quizQuestions}=await import('../src/content/quizQuestions.js');
-    assert.equal(quizQuestions.length,128);
-    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,128);
-    assert.equal(new Set(quizQuestions.map(q=>q.text)).size,128);
-    assert.equal(new Set(quizQuestions.map(q=>q.category)).size,13);
-    for(const q of quizQuestions){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(['Intermediário','Difícil'].includes(q.difficulty));}
+    assert.equal(quizQuestions.length,228);
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,228);
+    assert.equal(new Set(quizQuestions.map(q=>q.text)).size,228);
+    assert.equal(new Set(quizQuestions.map(q=>q.category)).size,16);
+    for(const q of quizQuestions){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(['Fácil','Médio','Difícil'].includes(q.difficulty));}
     const seen=[];let last;
-    for(let i=0;i<128;i++){
+    for(let i=0;i<quizQuestions.length;i++){
         const q=community.selectQuizQuestion(seen,last,()=>0);
         assert.ok(!seen.includes(q.id));
         const alternativeExists=quizQuestions.some(other=>!seen.includes(other.id)&&other.category!==last);
@@ -92,13 +94,14 @@ test('banco difícil tem 128 perguntas únicas e alterna temas sem repetir antes
     assert.ok(community.selectQuizQuestion(seen,last,()=>0));
 });
 test('rodadas persistem tema e evitam repetição no ciclo completo, mantendo pontuação',async()=>{
-    let now=Date.now();const seen=new Set();
-    for(let i=0;i<129;i++){
+    let now=Date.now();const seen=new Set();let expected=0;
+    for(let i=0;i<=quizQuestions.length;i++){
         const {round}=await community.startQuiz(message('varied@g.us'),now);
-        if(i<128){assert.ok(!seen.has(round.questionId));seen.add(round.questionId);}
-        assert.match(community.formatQuestion(round,now),/Intermediário|Difícil/);
+        if(i<quizQuestions.length){assert.ok(!seen.has(round.questionId));seen.add(round.questionId);}
+        assert.match(community.formatQuestion(round,now),/Fácil|Médio|Difícil/);
+        expected+=quizPoints(round.difficulty);
         await community.answerQuiz(message('varied@g.us','111'),'ABCD'[round.answer],now+1000);
         now+=2000;
     }
-    assert.equal((await community.quizRanking('varied@g.us'))[0].points,1290);
+    assert.equal((await community.quizRanking('varied@g.us'))[0].points,expected);
 });

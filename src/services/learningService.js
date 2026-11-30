@@ -1,3 +1,4 @@
+import {quizDifficulty,quizPoints} from './quizScoring.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
 import {quizQuestions} from '../content/quizQuestions.js';
@@ -5,19 +6,19 @@ import {quizExplanations} from '../content/quizExplanations.js';
 import {resolveDuelNumbers,whatsappNumber} from './duelIdentityService.js';
 import {groupAllows,recordEvent} from './operationsService.js';
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
-const aliases={calculo:'Introdução ao cálculo',programacao:'Introdução à programação',arquitetura:'Arquitetura e Organização de Computadores',organizacao:'Arquitetura e Organização de Computadores',aoc:'Arquitetura e Organização de Computadores',matematica:'Matemática',logica:'Lógica',fisica:'Física',quimica:'Química',biologia:'Biologia',geografia:'Geografia',historia:'História',cultura:'Cultura',tecnologia:'Tecnologia',astronomia:'Astronomia'};
+const aliases={calculo:'Introdução ao cálculo',programacao:'Introdução à programação',arquitetura:'Arquitetura e Organização de Computadores',organizacao:'Arquitetura e Organização de Computadores',aoc:'Arquitetura e Organização de Computadores',matematica:'Matemática',logica:'Lógica',fisica:'Física',quimica:'Química',biologia:'Biologia',geografia:'Geografia',historia:'História',cultura:'Cultura',tecnologia:'Tecnologia',astronomia:'Astronomia',lol:'League of Legends',valorant:'Valorant',geral:'Conhecimentos gerais'};
 export const quizThemes=()=>Object.entries(aliases).filter(([key])=>!['organizacao','aoc'].includes(key));
 export function quizFilter({theme,difficulty}={}){
     const category=theme?aliases[normalize(theme)]||quizQuestions.find(q=>normalize(q.category)===normalize(theme))?.category:undefined;
     if(theme&&!category)throw new InputError('Tema desconhecido. Use !quiz temas para consultar.');
-    const levels={medio:'Intermediário',media:'Intermediário',intermediario:'Intermediário',intermediaria:'Intermediário',dificil:'Difícil',todos:undefined};
+    const levels={facil:'Fácil',medio:'Médio',media:'Médio',intermediario:'Médio',intermediaria:'Médio',dificil:'Difícil',todos:undefined};
     const level=normalize(difficulty);
-    if(difficulty&&!Object.hasOwn(levels,level))throw new InputError('Dificuldade: intermediario, dificil ou todos.');
+    if(difficulty&&!Object.hasOwn(levels,level))throw new InputError('Dificuldade: facil, medio, dificil ou todos.');
     const filter={category,difficulty:levels[level]};
     if(!questionPool(filter).length)throw new InputError('Não há questões nessa combinação de tema e dificuldade. Use !quiz temas.');
     return filter;
 }
-const questionPool=filter=>quizQuestions.filter(q=>(!filter?.category||q.category===filter.category)&&(!filter?.difficulty||q.difficulty===filter.difficulty));
+const questionPool=filter=>quizQuestions.filter(q=>(!filter?.category||q.category===filter.category)&&(!filter?.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty)));
 export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[]){
     const all=questionPool(filter).filter(q=>!excluded.includes(q.id));if(!all.length)throw new InputError('Não há perguntas para esse filtro.');
     const unseen=all.filter(q=>!recent.includes(q.id));const pool=unseen.length?unseen:all;
@@ -28,7 +29,7 @@ export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=ran
 export function buildQuestion(question,now=Date.now(),duration=60000){
     const choices=question.options.map((text,index)=>({text,correct:index===question.answer}));
     for(let i=choices.length-1;i>0;i--){const j=randomInt(i+1);[choices[i],choices[j]]=[choices[j],choices[i]];}
-    return {id:randomUUID(),questionId:question.id,category:question.category,difficulty:question.difficulty,text:question.text,explanation:quizExplanations[question.id],options:choices.map(c=>c.text),answer:choices.findIndex(c=>c.correct),attempts:{},expiresAt:now+duration,status:'open'};
+    return {id:randomUUID(),questionId:question.id,category:question.category,difficulty:quizDifficulty(question.difficulty),text:question.text,explanation:quizExplanations[question.id],options:choices.map(c=>c.text),answer:choices.findIndex(c=>c.correct),attempts:{},expiresAt:now+duration,status:'open'};
 }
 export const explanationText=round=>round.explanation||quizExplanations[round.questionId]||'Esta rodada foi criada antes das explicações. As próximas perguntas já incluem a resolução.';
 export const monthKey=(now=Date.now())=>new Date(now-3*3600000).toISOString().slice(0,7);
@@ -45,12 +46,13 @@ export function recordQuizAttempt(g,actor,name,round,correct,now=Date.now()){
     if(!correct&&!review.wrongIds.includes(round.questionId))review.wrongIds.push(round.questionId);
     if(correct)review.wrongIds=review.wrongIds.filter(id=>id!==round.questionId);
 }
-export function awardQuizPoints(g,actor,name,now=Date.now()){
+export function awardQuizPoints(g,actor,name,now=Date.now(),round){
+    const awarded=quizPoints(round?.difficulty);
     closeSeasons(g,now);
-    const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points+=10;score.wins++;
+    const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points+=awarded;score.wins++;
     const season=g.seasons[monthKey(now)] ||= {scores:{},startedAt:now};
-    const monthly=season.scores[actor] ||= {name,points:0,wins:0};monthly.name=name;monthly.points+=10;monthly.wins++;
-    return score;
+    const monthly=season.scores[actor] ||= {name,points:0,wins:0};monthly.name=name;monthly.points+=awarded;monthly.wins++;
+    return {...score,awarded};
 }
 export async function seasonRanking(group,month=monthKey(),now=Date.now()){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new InputError('Use o mês no formato AAAA-MM.');
@@ -68,7 +70,7 @@ export async function startReview(message,now=Date.now()){
         if(review.round?.status==='open'&&review.round.expiresAt>now)return {round:review.round,remaining:review.wrongIds.length};
         const pool=quizQuestions.filter(q=>review.wrongIds.includes(q.id));if(!pool.length)throw new InputError('Você não tem questões erradas para revisar neste grupo. Os erros são registrados a partir desta atualização.');
         const unseen=pool.filter(q=>!review.recent.includes(q.id)),question=(unseen.length?unseen:pool)[randomInt((unseen.length?unseen:pool).length)];
-        review.round=buildQuestion(question,now,300000);review.recent=[...(unseen.length?review.recent:[]),question.id].slice(-128);return {round:review.round,remaining:review.wrongIds.length};});
+        review.round=buildQuestion(question,now,300000);review.recent=[...(unseen.length?review.recent:[]),question.id].slice(-quizQuestions.length);return {round:review.round,remaining:review.wrongIds.length};});
 }
 export async function answerReview(message,letter,now=Date.now()){
     const answer=String(letter).toUpperCase();if(!/^[ABCD]$/.test(answer))throw new InputError('Responda com !revisao A, B, C ou D.');
@@ -85,15 +87,15 @@ async function challengeNumber(message){
 const challengeStatus=c=>c&&['invited','playing'].includes(c.status);
 export function formatChallenge(c,now=Date.now()){
     const r=c.round;
-    return `⚔️ *Desafio • pergunta ${c.index+1}/5*\n${c.players.map(p=>`${p.name}: ${p.points}`).join(' × ')}\n\n${r.category} • ${r.difficulty}\n${r.text}\n\n${r.options.map((o,i)=>`${'ABCD'[i]}) ${o}`).join('\n')}\n\n!desafio A, B, C ou D • Uma resposta por participante.\n⏳ ${Math.max(0,Math.ceil((r.expiresAt-now)/1000))}s. A resposta só aparece após ambos responderem ou acabar o tempo.`;
+    return `⚔️ *Desafio • pergunta ${c.index+1}/5*\n${c.players.map(p=>`${p.name}: ${p.points}`).join(' × ')}\n\n${r.category} • ${r.difficulty} • ${quizPoints(r.difficulty)} pontos por acerto\n${r.text}\n\n${r.options.map((o,i)=>`${'ABCD'[i]}) ${o}`).join('\n')}\n\n!desafio A, B, C ou D • Uma resposta por participante.\n⏳ ${Math.max(0,Math.ceil((r.expiresAt-now)/1000))}s. A resposta só aparece após ambos responderem ou acabar o tempo.`;
 }
 function advanceChallenge(g,c,now){
     const r=c.round;let summary=`Resposta: ${'ABCD'[r.answer]}) ${r.options[r.answer]}\n💡 ${explanationText(r)}`;
     for(const p of c.players){const answer=r.attempts[p.number];if(answer===undefined)continue;const correct=answer===r.answer;
-        recordQuizAttempt(g,p.actor,p.name,r,correct,now);if(correct){p.points++;awardQuizPoints(g,p.actor,p.name,now);}}
+        recordQuizAttempt(g,p.actor,p.name,r,correct,now);if(correct){p.points+=quizPoints(r.difficulty);p.correct=(p.correct||0)+1;awardQuizPoints(g,p.actor,p.name,now,r);}}
     if(c.index===4){c.status='finished';c.finishedAt=now;const [a,b]=c.players;const winner=a.points===b.points?null:a.points>b.points?a:b;
         for(const p of c.players){const stats=g.stats[p.actor] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
-        return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points}/5`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nCada acerto valeu 10 pontos no quiz e na temporada.`;
+        return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nAcertos: fácil +4, médio +7, difícil +10. Os mesmos pontos entram no quiz e na temporada.`;
     }
     c.index++;c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[c.index]),now);
     return summary+'\n\n'+formatChallenge(c,now);
@@ -156,5 +158,26 @@ export async function challengeStatusText(group,now=Date.now()){
     const c=(await store.read()).groups[group]?.challenge;if(!c)throw new InputError('Não há desafio neste grupo. Use !desafio @pessoa.');
     if(c.status==='playing')return formatChallenge(c,now);
     if(c.status==='invited')return `Convite de ${c.players[0].name} aguardando aceite.\nO desafiado deve usar !desafio aceitar. Prazo: ${Math.max(0,Math.ceil((c.expiresAt-now)/1000))}s.`;
-    return `Desafio ${c.status==='finished'?'concluído':c.status==='cancelled'?'cancelado':'expirado'}.\n`+c.players.map(p=>`${p.name}: ${p.points}/5`).join('\n');
+    return `Desafio ${c.status==='finished'?'concluído':c.status==='cancelled'?'cancelado':'expirado'}.\n`+c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n');
+}
+
+// Explicit administrative reset, never executed automatically at app startup.
+export async function resetQuizScores({id,now=Date.now()}={}){
+    if(typeof id!=='string'||!/^[a-z0-9-]{5,80}$/i.test(id))throw new Error('Identificador de reset obrigatório.');
+    return store.update(s=>{
+        s.scoreResets ||= {};
+        if(s.scoreResets[id])return {...s.scoreResets[id],alreadyDone:true};
+        let groups=0,players=0,seasons=0,rounds=0;
+        for(const g of Object.values(s.groups)){
+            groups++;players+=Object.keys(g.scores||{}).length;g.scores={};
+            for(const [month,season]of Object.entries(g.seasons||{}))if(!season.closedAt||month>=monthKey(now)){
+                season.scores={};season.winners=[];if(month>=monthKey(now))delete season.closedAt;seasons++;
+            }
+            if(g.round?.status==='open'){g.round.status='cancelled';rounds++;}
+            if(challengeStatus(g.challenge)){g.challenge.status='cancelled';g.challenge.finishedAt=now;rounds++;}
+            for(const review of Object.values(g.reviews||{}))if(review.round?.status==='open')review.round.status='cancelled';
+            g.scoreResetAt=now;
+        }
+        const result={id,at:now,groups,players,seasons,rounds};s.scoreResets[id]=result;return result;
+    });
 }

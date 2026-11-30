@@ -1,0 +1,52 @@
+import test,{mock} from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';
+import {quizPoints,quizDifficulty} from '../src/services/quizScoring.js';
+import {quizQuestions} from '../src/content/quizQuestions.js';
+import {quizExplanations} from '../src/content/quizExplanations.js';
+process.env.BOT_DATA_DIR=await fs.mkdtemp(path.join(os.tmpdir(),'bot-scoring-'));
+mock.module('../src/services/evolutionApi.js',{namedExports:{sendMessage:async()=>{},getGroupMetadata:async()=>({participants:[]})}});
+const {communityStore,groupState}=await import('../src/services/communityStore.js');
+const learning=await import('../src/services/learningService.js');
+const community=await import('../src/services/communityService.js');
+const m=group=>({key:{remoteJid:group,participant:'111@s.whatsapp.net'},pushName:'Teste'});
+test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
+test('100 perguntas novas cumprem as cotas e têm alternativas e explicações completas',()=>{
+    const added=quizQuestions.filter(q=>q.id.startsWith('v5-'));
+    assert.equal(added.length,100);assert.equal(quizQuestions.length,228);
+    for(const [category,count]of [['Geografia',20],['League of Legends',15],['Valorant',15],['Conhecimentos gerais',40]])assert.equal(added.filter(q=>q.category===category).length,count);
+    assert.ok(added.filter(q=>q.difficulty==='Médio').length>=60);
+    for(const q of added){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(quizExplanations[q.id]?.length>20);}
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,228);
+});
+test('pontuação é 4/7/10, mantém o nome antigo de nível e filtros aceitam fácil e médio',()=>{
+    assert.equal(quizPoints('Fácil'),4);assert.equal(quizPoints('medio'),7);assert.equal(quizPoints('Intermediário'),7);assert.equal(quizPoints('Difícil'),10);
+    assert.equal(quizDifficulty('intermediario'),'Médio');assert.throws(()=>quizPoints('inventado'));
+    assert.equal(learning.quizFilter({theme:'lol',difficulty:'medio'}).category,'League of Legends');
+    assert.equal(learning.quizFilter({theme:'valorant',difficulty:'facil'}).difficulty,'Fácil');
+    assert.equal(learning.quizFilter({theme:'geral',difficulty:'medio'}).category,'Conhecimentos gerais');
+});
+test('quiz normal credita e mostra o valor correto no geral e na temporada',async()=>{
+    let now=Date.now();
+    for(const [level,points]of [['facil',4],['medio',7],['dificil',10]]){
+        const group=level+'@g.us';const {round}=await community.startQuiz(m(group),now,{theme:'geral',difficulty:level});
+        assert.match(community.formatQuestion(round,now),new RegExp('\\+'+points+' pontos'));
+        const answer=await community.answerQuiz(m(group),'ABCD'[round.answer],now+1);
+        assert.equal(answer.awarded,points);assert.equal(answer.points,points);
+        assert.equal((await learning.seasonRanking(group,learning.monthKey(now),now)).scores[0].points,points);now+=1000;
+    }
+});
+test('filtro salvo com Intermediário continua selecionando perguntas médias',async()=>{
+    await communityStore.update(s=>{const g=groupState(s,'old-filter@g.us');g.quizFilter={category:'Introdução ao cálculo',difficulty:'Intermediário'};});
+    assert.equal((await community.startQuiz(m('old-filter@g.us'))).round.difficulty,'Médio');
+});
+test('reset global é explícito, idempotente e preserva estudo, cartas e história fechada',async()=>{
+    const now=Date.parse('2026-11-30T15:00:00Z');
+    await communityStore.update(s=>{for(const group of ['reset-a@g.us','reset-b@g.us']){const g=groupState(s,group);g.scores={'111':{name:'A',points:100,wins:10},'222':{name:'B',points:50,wins:5}};g.seasons['2026-11']={scores:{111:{name:'A',points:100,wins:10}}};g.seasons['2026-10']={scores:{111:{name:'A',points:50,wins:5}},closedAt:1,winners:[{actor:'111',name:'A',points:50,medal:'🥇'}]};g.stats={111:{attempts:12,correct:10}};g.reviews={111:{wrongIds:['v5-geo-01'],round:{status:'open'}}};g.round={status:'open'};g.challenge={status:'playing'};g.birthdays={111:{day:1,month:1}};}});
+    const result=await learning.resetQuizScores({id:'test-new-scoring',now});assert.ok(result.players>=4);
+    const state=await communityStore.read();
+    for(const group of ['reset-a@g.us','reset-b@g.us']){const g=state.groups[group];assert.deepEqual(g.scores,{});assert.deepEqual(g.seasons['2026-11'].scores,{});assert.equal(g.seasons['2026-10'].winners[0].medal,'🥇');assert.equal(g.stats['111'].correct,10);assert.equal(g.reviews['111'].wrongIds.length,1);assert.equal(g.round.status,'cancelled');assert.equal(g.challenge.status,'cancelled');assert.equal(g.birthdays['111'].day,1);}
+    await communityStore.update(s=>{s.groups['reset-a@g.us'].scores['111']={name:'A',points:7,wins:1};});
+    assert.equal((await learning.resetQuizScores({id:'test-new-scoring',now:now+1000})).alreadyDone,true);
+    assert.equal((await communityStore.read()).groups['reset-a@g.us'].scores['111'].points,7);
+});

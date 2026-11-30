@@ -1,3 +1,4 @@
+import {quizDifficulty,quizPoints} from './quizScoring.js';
 import {quizFilter,selectLearningQuestion,buildQuestion,recordQuizAttempt,awardQuizPoints,explanationText,runLearningTimers} from './learningService.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { jsonStore, serialWork } from './storage.js';
@@ -56,7 +57,7 @@ export function selectQuizQuestion(recent = [], lastCategory, pick = randomInt) 
     return choices[pick(choices.length)];
 }
 export function formatQuestion(round,now=Date.now()){
-    return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${round.difficulty || 'Difícil'}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +10 pontos.\n!quiz ranking mostra a classificação deste grupo.`;
+    return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${quizDifficulty(round.difficulty)}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
 }
 export async function startQuiz(message,now=Date.now(),options){
     return store.update(s=>{
@@ -65,7 +66,7 @@ export async function startQuiz(message,now=Date.now(),options){
         const previous=g.quizFilter||{};
         const filter=options?quizFilter({theme:options.theme===undefined?previous.category:options.theme||undefined,difficulty:options.difficulty===undefined?previous.difficulty:options.difficulty||undefined}):previous;
         const question=selectLearningQuestion(g.recent,g.round?.category,filter);
-        if(g.recent.includes(question.id))g.recent=g.recent.filter(id=>!quizQuestions.some(q=>q.id===id&&(!filter.category||q.category===filter.category)&&(!filter.difficulty||q.difficulty===filter.difficulty)));
+        if(g.recent.includes(question.id))g.recent=g.recent.filter(id=>!quizQuestions.some(q=>q.id===id&&(!filter.category||q.category===filter.category)&&(!filter.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty))));
         g.quizFilter=filter;
         g.round={...buildQuestion(question,now),createdBy:messageActor(message)};
         g.recent=[...g.recent,question.id].slice(-quizQuestions.length);
@@ -84,8 +85,8 @@ export async function answerQuiz(message,letter,now=Date.now()){
         recordQuizAttempt(g,actor,displayName(message),round,correct,now);
         if(!correct)return {correct:false};
         round.status='answered';round.winner=actor;
-        const score=awardQuizPoints(g,actor,displayName(message),now);
-        return {correct:true,name:score.name,points:score.points,answer:round.options[round.answer],explanation:explanationText(round)};
+        const score=awardQuizPoints(g,actor,displayName(message),now,round);
+        return {correct:true,name:score.name,points:score.points,awarded:score.awarded,answer:round.options[round.answer],explanation:explanationText(round)};
     });
 }
 export async function quizRanking(group){return Object.values((await store.read()).groups[group]?.scores||{}).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);}

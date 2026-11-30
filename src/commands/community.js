@@ -55,19 +55,19 @@ export const quizCommand=safe(async(message,instance,args)=>{
     }
     if(/^[abcd]$/.test(action||'')){
         const result=await answerQuiz(message,action);
-        await reply(message,instance,result.correct?`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +10 pontos • Total: ${result.points}\nEnvie !quiz para outra rodada.`:'❌ Não foi dessa vez. Sua tentativa nesta rodada já foi usada. Aguarde o resultado ou a próxima pergunta.');return;
+        await reply(message,instance,result.correct?`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • Total: ${result.points}\nEnvie !quiz para outra rodada.`:'❌ Não foi dessa vez. Sua tentativa nesta rodada já foi usada. Aguarde o resultado ou a próxima pergunta.');return;
     }
     if(action==='temas'){
-        await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade intermediario\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos dois níveis.');return;
+        await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade medio\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos três níveis.');return;
     }
     let options;
     if(action==='tema'){
         const values=args.slice(1);let difficulty;
-        if(['dificil','intermediario','todos'].includes(values.at(-1)?.toLowerCase())&&values.length>1)difficulty=values.pop();
+        if(['facil','medio','media','dificil','intermediario','todos'].includes(values.at(-1)?.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase())&&values.length>1)difficulty=values.pop();
         const theme=values.join(' ');if(!theme)throw new InputError('Exemplo: !quiz tema calculo. Veja !quiz temas.');
         options={theme:theme==='todos'?null:theme,difficulty};
     }else if(action==='dificuldade'){
-        if(!args[1])throw new InputError('Use !quiz dificuldade intermediario, dificil ou todos.');
+        if(!args[1])throw new InputError('Use !quiz dificuldade facil, medio, dificil ou todos.');
         options={difficulty:args[1]==='todos'?null:args[1]};
     }else if(action==='aleatorio')options={theme:null,difficulty:null};
     else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz ranking ou !quiz parar.');
