@@ -6,7 +6,7 @@ import {quizExplanations} from '../content/quizExplanations.js';
 import {resolveDuelNumbers,whatsappNumber} from './duelIdentityService.js';
 import {groupAllows,recordEvent} from './operationsService.js';
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
-const aliases={calculo:'Introdução ao cálculo',programacao:'Introdução à programação',arquitetura:'Arquitetura e Organização de Computadores',organizacao:'Arquitetura e Organização de Computadores',aoc:'Arquitetura e Organização de Computadores',matematica:'Matemática',logica:'Lógica',fisica:'Física',quimica:'Química',biologia:'Biologia',geografia:'Geografia',historia:'História',cultura:'Cultura',tecnologia:'Tecnologia',astronomia:'Astronomia',lol:'League of Legends',valorant:'Valorant',geral:'Conhecimentos gerais'};
+const aliases={calculo:'Introdução ao cálculo',programacao:'Introdução à programação',arquitetura:'Arquitetura e Organização de Computadores',organizacao:'Arquitetura e Organização de Computadores',aoc:'Arquitetura e Organização de Computadores',matematica:'Matemática',logica:'Lógica',fisica:'Física',quimica:'Química',biologia:'Biologia',geografia:'Geografia',historia:'História',cultura:'Cultura',tecnologia:'Tecnologia',astronomia:'Astronomia',lol:'League of Legends',valorant:'Valorant',geral:'Conhecimentos gerais',direito:'Direito e Constituição',constituicao:'Direito e Constituição',farmacia:'Farmácia'};
 export const quizThemes=()=>Object.entries(aliases).filter(([key])=>!['organizacao','aoc'].includes(key));
 export function quizFilter({theme,difficulty}={}){
     const category=theme?aliases[normalize(theme)]||quizQuestions.find(q=>normalize(q.category)===normalize(theme))?.category:undefined;

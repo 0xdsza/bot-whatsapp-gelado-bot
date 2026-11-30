@@ -250,6 +250,10 @@ Perguntas dos jogos conferidas em páginas oficiais da Riot: [guia de LoL](https
 
 ### Penalidade por erro
 
+### Novas perguntas e notas da atualização (30/11/2026)
+
+O banco passou de 228 para 420 perguntas: +100 de conhecimentos gerais, +20 de Valorant, +12 de League of Legends, +30 de Direito e Constituição (CF/88) e +30 de Farmácia, todas com explicação (`src/content/quizQuestionsV6.js`). Os temas novos são `!quiz tema direito` (ou `constituicao`) e `!quiz tema farmacia`. `!update` (ou `!novidades`) mostra as notas da atualização, mantidas em `src/commands/update.js`. `!perfil` mostra só o perfil do quiz; `!me` e `!profile` continuam com o perfil completo.
+
 ### Elo do quiz (30/11/2026)
 
 Os pontos do quiz viraram elo, no estilo Valorant: Ferro, Bronze, Prata, Ouro, Platina, Diamante, Ascendente, Imortal e Desafiante, cada um com as divisões 3, 2 e 1. Até Prata cada divisão tem 50 pontos (0–50 Ferro 3, 51–100 Ferro 2...). Ouro e Platina têm 70 por divisão, e do Diamante para cima são 100. Desafiante 1 começa em 1971 e não tem teto. O elo nunca fica abaixo de 0.

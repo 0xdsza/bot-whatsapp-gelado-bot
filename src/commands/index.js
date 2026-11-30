@@ -33,6 +33,7 @@ import randomImageCommand from './randomImage.js';
 import imageRankCommand from './imageRank.js';
 import diceResetCommand from './diceReset.js';
 import profileCommand from './profile.js';
+import updateCommand from './update.js';
 import clearCommand from './clear.js';
 import rouletteCommand from './roulette.js';
 import duelCommand from './duel.js';
@@ -54,6 +55,8 @@ export const commands = {
     pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,unban:banCommand,
     revisao:reviewCommand,desafio:challengeCommand,temporada:seasonCommand,album:albumCommand,trocar:tradeCommand,
     enquete:enqueteCommand,lembrete:lembreteCommand,aniversario:aniversarioCommand,sorteio:sorteioCommand,quiz:quizCommand,
+    'update': updateCommand,
+    'novidades': updateCommand,
     'ajuda': helpCommand,
     'help': helpCommand,
     'ping': pingCommand,

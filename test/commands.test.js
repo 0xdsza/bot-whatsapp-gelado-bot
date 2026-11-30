@@ -138,3 +138,9 @@ test('!perfil mostra só o quiz e !me mantém o perfil completo',async()=>{
     assert.match(quiz,/Perfil do quiz • Ana/);assert.match(quiz,/Elo: \*Ferro 3\*/);assert.match(quiz,/Quizzes hoje: 0\/5/);assert.doesNotMatch(quiz,/!random|Saldo/i);
     await command(m('me'),'me','general');const full=messages.at(-1).text;assert.match(full,/Quiz neste grupo/);assert.match(full,/!random/);
 });
+test('!update e !novidades mostram as notas da atualização',async()=>{
+    for(const cmd of ['update','novidades']){
+        await command({key:{remoteJid:'notes@g.us',id:crypto.randomUUID(),participant:'111@s.whatsapp.net'},message:{conversation:'!'+cmd}},cmd,'general');
+        assert.match(messages.at(-1).text,/Notas da atualização/);assert.match(messages.at(-1).text,/Desafiante 1 começa em 1971/);
+    }
+});

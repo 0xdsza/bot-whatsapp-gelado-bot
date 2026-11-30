@@ -10,6 +10,7 @@ const helpCommand = async (message, instance) => {
 
     const helpMessage = `
 🤖 *Bot de WhatsApp - Comandos Disponíveis*
+📢 !update - Novidades da última atualização
 
 ⚽ *Futebol*
 • !libertadores - Jogos de hoje/ao vivo da Libertadores
@@ -20,7 +21,7 @@ const helpCommand = async (message, instance) => {
 
 📚 *Estudo e competição*
 • !quiz temas - Temas e instruções
-• !quiz tema calculo / lol / valorant / geral - Escolhe o assunto
+• !quiz tema calculo / lol / valorant / geral / direito / farmacia - Escolhe o assunto
 • !quiz dificuldade facil / medio / dificil - +4 / +6 / +8 (erro −5 / −4 / −3)
 • !quiz aleatorio - Volta a misturar temas e níveis
 • !revisao / !revisao A - Treina suas questões erradas

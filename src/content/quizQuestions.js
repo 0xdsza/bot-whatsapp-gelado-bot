@@ -1,4 +1,5 @@
 // Perguntas autorais; alternativas embaralhadas a cada rodada.
+import {v6Questions} from './quizQuestionsV6.js';
 export const quizQuestions = [
   {
     "id": "v2-math-1",
@@ -2964,4 +2965,4 @@ export const quizQuestions = [
     ],
     "answer": 0
   }
-];
+].concat(v6Questions);

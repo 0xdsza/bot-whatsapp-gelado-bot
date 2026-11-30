@@ -13,11 +13,11 @@ const m=group=>({key:{remoteJid:group,participant:'111@s.whatsapp.net'},pushName
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 test('100 perguntas novas cumprem as cotas e têm alternativas e explicações completas',()=>{
     const added=quizQuestions.filter(q=>q.id.startsWith('v5-'));
-    assert.equal(added.length,100);assert.equal(quizQuestions.length,228);
+    assert.equal(added.length,100);assert.equal(quizQuestions.length,420);
     for(const [category,count]of [['Geografia',20],['League of Legends',15],['Valorant',15],['Conhecimentos gerais',40]])assert.equal(added.filter(q=>q.category===category).length,count);
     assert.ok(added.filter(q=>q.difficulty==='Médio').length>=60);
     for(const q of added){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(quizExplanations[q.id]?.length>20);}
-    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,228);
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,420);
 });
 test('pontuação é 4/6/8, mantém o nome antigo de nível e filtros aceitam fácil e médio',()=>{
     assert.equal(quizPoints('Fácil'),4);assert.equal(quizPoints('medio'),6);assert.equal(quizPoints('Intermediário'),6);assert.equal(quizPoints('Difícil'),8);
@@ -86,4 +86,12 @@ test('limite diário bloqueia o 6º quiz no Ferro, não conta rodada já aberta 
     const profile=await learning.learningProfile(m(group),now);assert.equal(profile.quizzesToday,6);assert.equal(profile.elo.dailyLimit,5);
     const tomorrow=Date.parse('2026-12-02T03:01:00Z');// 00:01 em Brasília
     assert.equal((await community.startQuiz(m(group),tomorrow)).existing,false,'renova à meia-noite de Brasília');
+});
+test('atualização de 30/11 adiciona 192 perguntas com explicação e temas direito e farmácia',async()=>{
+    const {quizExplanations}=await import('../src/content/quizExplanations.js');
+    const added=quizQuestions.filter(q=>q.id.startsWith('v6-'));assert.equal(added.length,192);
+    for(const [category,count]of [['Conhecimentos gerais',100],['Valorant',20],['League of Legends',12],['Direito e Constituição',30],['Farmácia',30]])assert.equal(added.filter(q=>q.category===category).length,count,category);
+    for(const q of added){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(['Fácil','Médio','Difícil'].includes(q.difficulty));assert.ok(quizExplanations[q.id]?.length>20,q.id);assert.ok(q.options.every(o=>o.length<=97),q.id);}
+    assert.equal(learning.quizFilter({theme:'direito'}).category,'Direito e Constituição');assert.equal(learning.quizFilter({theme:'constituição'}).category,'Direito e Constituição');
+    assert.equal(learning.quizFilter({theme:'farmacia',difficulty:'dificil'}).category,'Farmácia');
 });
