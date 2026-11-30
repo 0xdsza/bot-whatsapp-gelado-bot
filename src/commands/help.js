@@ -35,7 +35,8 @@ const helpCommand = async (message, instance) => {
 • !vlr - Últimos resultados mundiais
 
 👤 *Meu perfil*
-• !me / !perfil - Saldos, pontos, precisão, duelos e medalhas
+• !perfil - Seu elo, ranking e estatísticas do quiz
+• !me - Perfil completo: saldos, cartas, duelos e quiz
 • !album - Coleção e raridades das cartas deste grupo
 • !trocar @pessoa SEU_ID ID_DELA - Propõe uma troca
 • !trocar aceitar ID / cancelar ID - Responde à proposta

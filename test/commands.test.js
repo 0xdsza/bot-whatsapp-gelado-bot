@@ -132,3 +132,9 @@ test('comandos de estudo, temporada, perfil e álbum são acessíveis pelo dispa
     assert.match(await run('desafio status'),/pergunta 1\/5/);
     assert.match(await run('desafio cancelar'),/cancelado/);
 });
+test('!perfil mostra só o quiz e !me mantém o perfil completo',async()=>{
+    const group='profile-split@g.us';const m=text=>({key:{remoteJid:group,id:crypto.randomUUID(),participant:'111@s.whatsapp.net'},message:{conversation:'!'+text},pushName:'Ana'});
+    await command(m('perfil'),'perfil','general');const quiz=messages.at(-1).text;
+    assert.match(quiz,/Perfil do quiz • Ana/);assert.match(quiz,/Elo: \*Ferro 3\*/);assert.match(quiz,/Quizzes hoje: 0\/5/);assert.doesNotMatch(quiz,/!random|Saldo/i);
+    await command(m('me'),'me','general');const full=messages.at(-1).text;assert.match(full,/Quiz neste grupo/);assert.match(full,/!random/);
+});
