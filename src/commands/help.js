@@ -21,7 +21,7 @@ const helpCommand = async (message, instance) => {
 📚 *Estudo e competição*
 • !quiz temas - Temas e instruções
 • !quiz tema calculo / lol / valorant / geral - Escolhe o assunto
-• !quiz dificuldade facil / medio / dificil - 4 / 7 / 10 pontos
+• !quiz dificuldade facil / medio / dificil - +4 / +6 / +8 (erro −5 / −4 / −3)
 • !quiz aleatorio - Volta a misturar temas e níveis
 • !revisao / !revisao A - Treina suas questões erradas
 • !desafio @pessoa - Disputa de cinco perguntas
@@ -64,7 +64,8 @@ const helpCommand = async (message, instance) => {
 🧠 *Quiz*
 • !quiz - Abre uma pergunta por 60 segundos
 • !quiz A - Responde (A, B, C ou D) ou vote na enquete
-• !quiz ranking - Ranking deste grupo
+• !quiz ranking - Ranking deste grupo com elo
+• !quiz elos - Tabela de elos e limite diário
 
 🎲 *Jogos*
 • !dado - Rola um dado (1-6)

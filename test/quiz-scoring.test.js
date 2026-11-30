@@ -19,8 +19,8 @@ test('100 perguntas novas cumprem as cotas e têm alternativas e explicações c
     for(const q of added){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(quizExplanations[q.id]?.length>20);}
     assert.equal(new Set(quizQuestions.map(q=>q.id)).size,228);
 });
-test('pontuação é 4/7/10, mantém o nome antigo de nível e filtros aceitam fácil e médio',()=>{
-    assert.equal(quizPoints('Fácil'),4);assert.equal(quizPoints('medio'),7);assert.equal(quizPoints('Intermediário'),7);assert.equal(quizPoints('Difícil'),10);
+test('pontuação é 4/6/8, mantém o nome antigo de nível e filtros aceitam fácil e médio',()=>{
+    assert.equal(quizPoints('Fácil'),4);assert.equal(quizPoints('medio'),6);assert.equal(quizPoints('Intermediário'),6);assert.equal(quizPoints('Difícil'),8);
     assert.equal(quizDifficulty('intermediario'),'Médio');assert.throws(()=>quizPoints('inventado'));
     assert.equal(learning.quizFilter({theme:'lol',difficulty:'medio'}).category,'League of Legends');
     assert.equal(learning.quizFilter({theme:'valorant',difficulty:'facil'}).difficulty,'Fácil');
@@ -28,7 +28,7 @@ test('pontuação é 4/7/10, mantém o nome antigo de nível e filtros aceitam f
 });
 test('quiz normal credita e mostra o valor correto no geral e na temporada',async()=>{
     let now=Date.now();
-    for(const [level,points]of [['facil',4],['medio',7],['dificil',10]]){
+    for(const [level,points]of [['facil',4],['medio',6],['dificil',8]]){
         const group=level+'@g.us';const {round}=await community.startQuiz(m(group),now,{theme:'geral',difficulty:level});
         assert.match(community.formatQuestion(round,now),new RegExp('\\+'+points+' pontos'));
         const answer=await community.answerQuiz(m(group),'ABCD'[round.answer],now+1);
@@ -50,19 +50,40 @@ test('reset global é explícito, idempotente e preserva estudo, cartas e histó
     assert.equal((await learning.resetQuizScores({id:'test-new-scoring',now:now+1000})).alreadyDone,true);
     assert.equal((await communityStore.read()).groups['reset-a@g.us'].scores['111'].points,7);
 });
-test('erro desconta 3/2/1 uma única vez no geral e no mês, permitindo saldo negativo',async()=>{
+test('erro desconta 5/4/3 uma única vez; o elo para em 0 e a temporada pode ficar negativa',async()=>{
     const {quizPenalty}=await import('../src/services/quizScoring.js');
     let now=Date.now();
-    for(const [level,loss]of [['facil',3],['medio',2],['dificil',1]]){
+    for(const [level,loss]of [['facil',5],['medio',4],['dificil',3]]){
         const group='penalty-'+level+'@g.us';const {round}=await community.startQuiz(m(group),now,{theme:'geral',difficulty:level});
         assert.equal(quizPenalty(round.difficulty),loss);
         const wrong='ABCD'[(round.answer+1)%4];
-        const result=await community.answerQuiz(m(group),wrong,now+1);assert.equal(result.correct,false);assert.equal(result.lost,loss);assert.equal(result.points,-loss);
+        const result=await community.answerQuiz(m(group),wrong,now+1);assert.equal(result.correct,false);assert.equal(result.lost,loss);assert.equal(result.points,0);
         await assert.rejects(community.answerQuiz(m(group),wrong,now+2),/já respondeu/);
         await assert.rejects(community.answerQuiz(m(group),'Z',now+2),/Responda/);
-        const score=(await community.quizRanking(group))[0];assert.equal(score.points,-loss);assert.equal(score.wins,0);
+        const score=(await community.quizRanking(group))[0];assert.equal(score.points,0);assert.equal(score.wins,0);
         assert.equal((await learning.seasonRanking(group,learning.monthKey(now),now)).scores[0].points,-loss);
         const review=await learning.startReview(m(group),now+3);await learning.answerReview(m(group),'ABCD'[(review.round.answer+1)%4],now+4);
-        assert.equal((await community.quizRanking(group))[0].points,-loss);now+=1000;
+        assert.equal((await community.quizRanking(group))[0].points,0);now+=1000;
     }
+});
+test('elo segue as faixas pedidas e o limite diário sobe 1 por elo',async()=>{
+    const {eloFor}=await import('../src/services/quizScoring.js');
+    const cases=[[-10,'Ferro 3',5],[0,'Ferro 3',5],[50,'Ferro 3',5],[51,'Ferro 2',5],[150,'Ferro 1',5],[151,'Bronze 3',6],[450,'Prata 1',7],[451,'Ouro 3',8],[520,'Ouro 3',8],[521,'Ouro 2',8],[870,'Platina 1',9],[871,'Diamante 3',10],[970,'Diamante 3',10],[971,'Diamante 2',10],[1770,'Imortal 1',12],[1771,'Desafiante 3',13],[99999,'Desafiante 1',13]];
+    for(const [points,label,limit]of cases){const elo=eloFor(points);assert.equal(elo.label,label,String(points));assert.equal(elo.dailyLimit,limit,String(points));}
+    assert.equal(eloFor(40).toNext,11);assert.equal(eloFor(40).next,'Ferro 2');assert.equal(eloFor(5000).next,null);
+});
+test('limite diário bloqueia o 6º quiz no Ferro, não conta rodada já aberta e renova no dia seguinte',async()=>{
+    const group='daily-limit@g.us';let now=Date.parse('2026-12-01T13:00:00Z');
+    for(let i=0;i<5;i++){
+        const {round}=await community.startQuiz(m(group),now);
+        assert.equal((await community.startQuiz(m(group),now+1)).existing,true,'rodada aberta não gasta limite');
+        await community.stopQuiz(group);now+=1000;void round;
+    }
+    await assert.rejects(community.startQuiz(m(group),now),/5 de 5 quizzes hoje \(Ferro 3\)/);
+    const other={...m(group),key:{...m(group).key,participant:'999@s.whatsapp.net'}};
+    assert.equal((await community.startQuiz(other,now)).existing,false,'limite é por pessoa');await community.stopQuiz(group);
+    assert.equal((await community.startQuiz(m(group),now,undefined,{unlimited:true})).existing,false,'superadmin não tem limite');await community.stopQuiz(group);
+    const profile=await learning.learningProfile(m(group),now);assert.equal(profile.quizzesToday,6);assert.equal(profile.elo.dailyLimit,5);
+    const tomorrow=Date.parse('2026-12-02T03:01:00Z');// 00:01 em Brasília
+    assert.equal((await community.startQuiz(m(group),tomorrow)).existing,false,'renova à meia-noite de Brasília');
 });

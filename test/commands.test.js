@@ -113,7 +113,7 @@ test('quem inicia quiz pode responder imediatamente sem esbarrar no intervalo',a
     await processMessage(make('!quiz'),'general');assert.match(messages.at(-2).text,/Quiz do grupo/);
     const data=JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8'));
     await processMessage(make('!quiz '+'ABCD'[data.groups[group].round.answer]),'general');assert.match(messages.at(-2).text,/acertou/);
-    await processMessage(make('!quiz ranking'),'general');assert.match(messages.at(-1).text,new RegExp(quizPoints(data.groups[group].round.difficulty)+" pontos"));
+    await processMessage(make('!quiz ranking'),'general');assert.match(messages.at(-1).text,new RegExp(quizPoints(data.groups[group].round.difficulty)+" pts"));
 });
 test('comandos de estudo, temporada, perfil e álbum são acessíveis pelo dispatcher',async()=>{
     const group='learning-commands@g.us';await ops.rememberGroup(group);await ops.updateGroup(group,{enabled:true,disabledCommands:[]});

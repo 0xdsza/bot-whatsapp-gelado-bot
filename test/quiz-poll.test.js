@@ -26,7 +26,7 @@ test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async
     const wrong=poll.values.find((_,i)=>i!==r.answer),right=poll.values[r.answer];
     let count=sent.length;
     await vote('111',group,poll.id,[wrong]);assert.equal(sent.length,count,'erro não gera mensagem');
-    const before=await score(group,'111');assert.ok(before.points<0,'erro ainda desconta pontos');
+    const before=await score(group,'111');assert.equal(before.points,0,'elo não fica negativo');assert.equal((await communityStore.read()).groups[group].stats['111@s.whatsapp.net'].attempts,1);
     // Trocar o voto não vale como nova tentativa e também não gera mensagem.
     await new Promise(resolve=>setTimeout(resolve,1100));await vote('111',group,poll.id,[right]);
     assert.equal(sent.length,count);assert.deepEqual(await score(group,'111'),before);

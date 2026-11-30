@@ -96,7 +96,7 @@ test('banco variado tem 228 perguntas únicas e alterna temas sem repetir antes 
 test('rodadas persistem tema e evitam repetição no ciclo completo, mantendo pontuação',async()=>{
     let now=Date.now();const seen=new Set();let expected=0;
     for(let i=0;i<=quizQuestions.length;i++){
-        const {round}=await community.startQuiz(message('varied@g.us'),now);
+        const {round}=await community.startQuiz(message('varied@g.us'),now,undefined,{unlimited:true});
         if(i<quizQuestions.length){assert.ok(!seen.has(round.questionId));seen.add(round.questionId);}
         assert.match(community.formatQuestion(round,now),/Fácil|Médio|Difícil/);
         expected+=quizPoints(round.difficulty);

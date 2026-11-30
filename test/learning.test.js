@@ -38,7 +38,7 @@ test('erros geram revisão individual, acerto remove a questão e treino não d�
     await assert.rejects(learning.answerReview(message('review@g.us','222'),'A',now+11),/Não há revisão/);
     const result=await learning.answerReview(m,'ABCD'[r.round.answer],now+20);assert.equal(result.correct,true);assert.equal(result.remaining,0);assert.ok(result.explanation);
     await assert.rejects(learning.answerReview(m,'A',now+21),/Não há revisão/);
-    assert.equal((await learning.learningProfile(m)).score.points,-quizPenalty(round.difficulty));
+    assert.equal((await learning.learningProfile(m)).score.points,0,'elo não fica negativo');
 });
 test('temporadas viram no mês de Brasília e preservam ranking geral e medalhas sem duplicar',async()=>{
     const m=message('seasons@g.us');const may=Date.parse('2027-06-01T02:59:00Z'),june=Date.parse('2027-06-01T03:01:00Z');
@@ -96,7 +96,7 @@ test('desafio desconta erro ao fechar a rodada, sem duplicar nem penalizar ausê
     await learning.answerChallenge(message(group),wrong,now+2);
     assert.equal((await read()).groups[group].scores['111@s.whatsapp.net'],undefined);
     await learning.runLearningTimers({now:now+62000,send:async()=>{},instance:'general'});
-    let g=(await read()).groups[group];assert.equal(g.scores['111@s.whatsapp.net'].points,-quizPenalty(q.difficulty));assert.equal(g.challenge.players[0].points,-quizPenalty(q.difficulty));assert.equal(g.scores['222@s.whatsapp.net'],undefined);
+    let g=(await read()).groups[group];assert.equal(g.scores['111@s.whatsapp.net'].points,0);assert.equal(g.challenge.players[0].points,-quizPenalty(q.difficulty));assert.equal(g.scores['222@s.whatsapp.net'],undefined);
     await learning.runLearningTimers({now:now+62001,send:async()=>{},instance:'general'});
-    g=(await read()).groups[group];assert.equal(g.scores['111@s.whatsapp.net'].points,-quizPenalty(q.difficulty));
+    g=(await read()).groups[group];assert.equal(g.scores['111@s.whatsapp.net'].points,0);assert.equal(g.challenge.players[0].points,-quizPenalty(q.difficulty));
 });

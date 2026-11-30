@@ -1,4 +1,5 @@
 import {quizThemes} from '../services/learningService.js';
+import {ELO_TIERS,BASE_DAILY_QUIZZES,eloDivisions,quizPoints,quizPenalty} from '../services/quizScoring.js';
 import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
 import { recordEvent } from '../services/operationsService.js';
 import { isOwner,isGroupAdmin } from '../services/permissions.js';
@@ -48,7 +49,7 @@ export const sorteioCommand=safe(async(message,instance)=>{
 export const quizCommand=safe(async(message,instance,args)=>{
     const action=args[0]?.toLowerCase();
     if(action==='ranking'){
-        const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${i+1}. ${s.name} — ${s.points} pontos (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
+        const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${i+1}. ${s.name} — ${s.elo} • ${s.points} pts (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
     }
     if(action==='parar'){
         if(!(await isGroupAdmin(message,instance)))throw new InputError('Apenas administradores do grupo ou o dono podem parar o quiz.');
@@ -60,7 +61,12 @@ export const quizCommand=safe(async(message,instance,args)=>{
         catch(error){if(message.quizPollId&&error instanceof InputError)return;throw error;}
         // Erro não gera mensagem (os pontos são descontados mesmo assim); só o acerto é anunciado.
         if(!result.correct)return;
-        await announceWinner(message,instance,`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • Total: ${result.points}`);return;
+        await announceWinner(message,instance,`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • ${result.points} pts • ${result.elo}${result.promoted?`\n⬆️ Subiu para *${result.promoted}*!`:''}`);return;
+    }
+    if(action==='elos'||action==='elo'){
+        const divisions=eloDivisions();
+        const lines=ELO_TIERS.map(([tier],i)=>{const d=divisions.filter(x=>x.tier===tier);return `• ${tier} 3→1: ${d[0].min}–${d.at(-1).max??'∞'} pts • ${BASE_DAILY_QUIZZES+i} quizzes/dia`;});
+        await reply(message,instance,`🎖️ *Elos do quiz*\n\n${lines.join('\n')}\n\nCada elo tem as divisões 3, 2 e 1. Divisões de 50 pts até Prata, 70 em Ouro e Platina e 100 do Diamante para cima.\nAcerto: fácil +${quizPoints('Fácil')}, médio +${quizPoints('Médio')}, difícil +${quizPoints('Difícil')}. Erro: fácil −${quizPenalty('Fácil')}, médio −${quizPenalty('Médio')}, difícil −${quizPenalty('Difícil')}.\nO limite de quizzes é por pessoa e renova à meia-noite. Veja o seu no !perfil.`);return;
     }
     if(action==='temas'){
         await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade medio\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos três níveis.');return;
@@ -75,8 +81,8 @@ export const quizCommand=safe(async(message,instance,args)=>{
         if(!args[1])throw new InputError('Use !quiz dificuldade facil, medio, dificil ou todos.');
         options={difficulty:args[1]==='todos'?null:args[1]};
     }else if(action==='aleatorio')options={theme:null,difficulty:null};
-    else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz ranking ou !quiz parar.');
-    const result=await startQuiz(message,Date.now(),options);
+    else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz elos, !quiz ranking ou !quiz parar.');
+    const result=await startQuiz(message,Date.now(),options,{unlimited:isOwner(message)});
     if(!result.existing&&await sendQuizPoll(message,instance,result.round))return;
     await reply(message,instance,(result.existing?'Já existe uma pergunta aberta. Conclua esta rodada antes de mudar o filtro.\n\n':'')+formatQuestion(result.round));
 });

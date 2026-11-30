@@ -1,5 +1,5 @@
-import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
-import {quizFilter,selectLearningQuestion,buildQuestion,recordQuizAttempt,awardQuizPoints,penalizeQuizPoints,explanationText,runLearningTimers} from './learningService.js';
+import {quizDifficulty,quizPoints,quizPenalty,eloFor} from './quizScoring.js';
+import {brazilDay,quizFilter,selectLearningQuestion,buildQuestion,recordQuizAttempt,awardQuizPoints,penalizeQuizPoints,explanationText,runLearningTimers} from './learningService.js';
 import { randomInt, randomUUID } from 'node:crypto';
 import { jsonStore, serialWork } from './storage.js';
 import { actorId, groupAllows, recordEvent } from './operationsService.js';
@@ -59,16 +59,21 @@ export function selectQuizQuestion(recent = [], lastCategory, pick = randomInt) 
 export function formatQuestion(round,now=Date.now()){
     return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${quizDifficulty(round.difficulty)}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos • Erro: −${quizPenalty(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
 }
-export async function startQuiz(message,now=Date.now(),options){
+// Limite diário por pessoa e grupo: 5 no Ferro e +1 por elo acima. Renova à meia-noite de Brasília.
+export async function startQuiz(message,now=Date.now(),options,{unlimited=false}={}){
     return store.update(s=>{
         const g=groupState(s,message.key.remoteJid);
         if(g.round?.status==='open'&&g.round.expiresAt>now)return {round:g.round,existing:true};
+        const actor=messageActor(message),today=brazilDay(now);
+        if(g.quizDaily?.date!==today)g.quizDaily={date:today,counts:{}};
+        const elo=eloFor(g.scores[actor]?.points),used=g.quizDaily.counts[actor]||0;
+        if(!unlimited&&used>=elo.dailyLimit)throw new InputError(`🚫 Você já abriu ${used} de ${elo.dailyLimit} quizzes hoje (${elo.label}).\nO limite renova à meia-noite. Cada elo acima dá +1 quiz por dia.`);
         const previous=g.quizFilter||{};
         const filter=options?quizFilter({theme:options.theme===undefined?previous.category:options.theme||undefined,difficulty:options.difficulty===undefined?previous.difficulty:options.difficulty||undefined}):previous;
         const question=selectLearningQuestion(g.recent,g.round?.category,filter);
         if(g.recent.includes(question.id))g.recent=g.recent.filter(id=>!quizQuestions.some(q=>q.id===id&&(!filter.category||q.category===filter.category)&&(!filter.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty))));
         g.quizFilter=filter;
-        g.round={...buildQuestion(question,now),createdBy:messageActor(message)};
+        g.round={...buildQuestion(question,now),createdBy:actor};g.quizDaily.counts[actor]=used+1;
         g.recent=[...g.recent,question.id].slice(-quizQuestions.length);
         return {round:g.round,existing:false};
     });
@@ -117,11 +122,11 @@ export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
         recordQuizAttempt(g,actor,displayName(message),round,correct,now);
         if(!correct){const score=penalizeQuizPoints(g,actor,displayName(message),now,round);return {correct:false,lost:score.lost,points:score.points};}
         round.status='answered';round.winner=actor;
-        const score=awardQuizPoints(g,actor,displayName(message),now,round);
-        return {correct:true,name:score.name,points:score.points,awarded:score.awarded,answer:round.options[round.answer],explanation:explanationText(round)};
+        const before=eloFor(g.scores[actor]?.points);const score=awardQuizPoints(g,actor,displayName(message),now,round);const elo=eloFor(score.points);
+        return {correct:true,elo:elo.label,promoted:elo.label!==before.label?elo.label:null,name:score.name,points:score.points,awarded:score.awarded,answer:round.options[round.answer],explanation:explanationText(round)};
     });
 }
-export async function quizRanking(group){return Object.values((await store.read()).groups[group]?.scores||{}).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);}
+export async function quizRanking(group){return Object.values((await store.read()).groups[group]?.scores||{}).map(s=>({...s,points:Math.max(0,s.points),elo:eloFor(s.points).label})).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);}
 export async function stopQuiz(group){return store.update(s=>{const r=groupState(s,group).round;if(!r||r.status!=='open')throw new InputError('Não há rodada aberta.');r.status='cancelled';});}
 export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
     const snapshot=await store.read();const date=brazilDate(now);const instance=process.env.EVOLUTION_INSTANCE||'general';

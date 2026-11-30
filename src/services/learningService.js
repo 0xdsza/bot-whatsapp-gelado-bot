@@ -1,4 +1,4 @@
-import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
+import {quizDifficulty,quizPoints,quizPenalty,eloFor} from './quizScoring.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
 import {quizQuestions} from '../content/quizQuestions.js';
@@ -48,7 +48,7 @@ export function recordQuizAttempt(g,actor,name,round,correct,now=Date.now()){
 }
 function applyQuizDelta(g,actor,name,delta,correct,now){
     closeSeasons(g,now);
-    const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points+=delta;score.wins+=Number(correct);
+    const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points=Math.max(0,score.points+delta);score.wins+=Number(correct);
     const season=g.seasons[monthKey(now)] ||= {scores:{},startedAt:now};
     const monthly=season.scores[actor] ||= {name,points:0,wins:0};monthly.name=name;monthly.points+=delta;monthly.wins+=Number(correct);
     return {...score,delta};
@@ -68,9 +68,11 @@ export async function seasonRanking(group,month=monthKey(),now=Date.now()){
 export async function seasonHistory(group,now=Date.now()){
     return store.update(s=>{const g=groupState(s,group);closeSeasons(g,now);return Object.entries(g.seasons).filter(([,v])=>v.closedAt).sort(([a],[b])=>b.localeCompare(a)).slice(0,12).map(([month,v])=>({month,winners:v.winners}));});
 }
+export const brazilDay=(now=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
 export async function learningProfile(message,now=Date.now()){
     return store.update(s=>{const g=groupState(s,message.key.remoteJid);closeSeasons(g,now);const actor=messageActor(message);const stats=g.stats[actor];const ranking=sorted(g.scores);const position=ranking.findIndex(x=>x.actor===actor);
-        return {score:g.scores[actor]||{points:0,wins:0},position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
+        const score=g.scores[actor]||{points:0,wins:0};const daily=g.quizDaily?.date===brazilDay(now)?g.quizDaily.counts[actor]||0:0;
+        return {score,elo:eloFor(score.points),quizzesToday:daily,position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
 }
 export async function startReview(message,now=Date.now()){
     return store.update(s=>{const g=groupState(s,message.key.remoteJid),actor=messageActor(message);const review=g.reviews[actor] ||= {wrongIds:[],recent:[],round:null};
@@ -105,7 +107,7 @@ function advanceChallenge(g,c,now){
         summary+=`\n${p.name}: ${delta>0?'+':''}${delta} pontos.`;}
     if(c.index===4){c.status='finished';c.finishedAt=now;const [a,b]=c.players;const winner=a.points===b.points?null:a.points>b.points?a:b;
         for(const p of c.players){const stats=g.stats[p.actor] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
-        return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nAcertos: fácil +4, médio +7, difícil +10. Erros: fácil −3, médio −2, difícil −1. Os mesmos valores entram no quiz e na temporada.`;
+        return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nAcertos: fácil +${quizPoints('Fácil')}, médio +${quizPoints('Médio')}, difícil +${quizPoints('Difícil')}. Erros: fácil −${quizPenalty('Fácil')}, médio −${quizPenalty('Médio')}, difícil −${quizPenalty('Difícil')}. Os mesmos valores entram no elo do quiz e na temporada.`;
     }
     c.index++;c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[c.index]),now);
     return summary+'\n\n'+formatChallenge(c,now);

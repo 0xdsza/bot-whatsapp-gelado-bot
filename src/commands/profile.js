@@ -10,7 +10,12 @@ const profileCommand = async (message, instance) => {
         const profile = await getUserProfile(userNumber, message.pushName, message.key.remoteJid);
         const learning=await learningProfile(message);
         const stats=learning.stats;
-        const details=[`🏆 *Quiz neste grupo*`,`${learning.score.points} pontos • ${learning.score.wins} acertos • Posição: ${learning.position||'—'}`,
+        const elo=learning.elo;const left=Math.max(0,elo.dailyLimit-learning.quizzesToday);
+        const details=[`🏆 *Quiz neste grupo*`,
+            `🎖️ Elo: *${elo.label}* • ${elo.points} pts • Posição: ${learning.position?learning.position+'º':'—'}`,
+            elo.next?`📈 Faltam ${elo.toNext} pts para ${elo.next} (divisão: ${elo.min}–${elo.max})`:'👑 Elo máximo alcançado',
+            `🎯 Quizzes hoje: ${learning.quizzesToday}/${elo.dailyLimit} • restam ${left} (renova à meia-noite)`,
+            `✅ ${learning.score.wins} acertos premiados`,
             stats?`Precisão desde a atualização: ${stats.correct}/${stats.attempts} (${stats.attempts?Math.round(stats.correct/stats.attempts*100):0}%)`:'Precisão e temas começarão a ser registrados nas próximas respostas.',
             ...Object.entries(stats?.byTheme||{}).map(([name,s])=>`${name}: ${s.correct}/${s.attempts} acertos`),
             `Desafios de quiz: ${stats?.challengeWins||0} vitórias / ${stats?.challengePlayed||0} partidas`,

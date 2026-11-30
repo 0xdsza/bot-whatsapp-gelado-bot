@@ -250,7 +250,15 @@ Perguntas dos jogos conferidas em páginas oficiais da Riot: [guia de LoL](https
 
 ### Penalidade por erro
 
-Uma resposta errada no quiz ou desafio desconta 3 pontos no nível fácil, 2 no médio e 1 no difícil, tanto do ranking geral quanto da temporada. O placar do desafio recebe o mesmo desconto, ao fechar a pergunta, sem revelar o resultado antes de ambos responderem. O saldo pode ficar negativo. Tentativas repetidas e respostas inválidas não descontam novamente; não responder não gera penalidade. A revisão continua sem ganhos nem perdas. Esta atualização não executa outro reset.
+### Elo do quiz (30/11/2026)
+
+Os pontos do quiz viraram elo, no estilo Valorant: Ferro, Bronze, Prata, Ouro, Platina, Diamante, Ascendente, Imortal e Desafiante, cada um com as divisões 3, 2 e 1. Até Prata cada divisão tem 50 pontos (0–50 Ferro 3, 51–100 Ferro 2...). Ouro e Platina têm 70 por divisão, e do Diamante para cima são 100. Desafiante 1 começa em 1971 e não tem teto. O elo nunca fica abaixo de 0.
+
+Acerto vale +4 (fácil), +6 (médio) ou +8 (difícil). Erro tira 5, 4 ou 3. Os mesmos valores valem para o desafio e a temporada.
+
+Cada pessoa pode abrir 5 quizzes por dia no Ferro, com +1 por elo acima (Desafiante: 13). O limite é por grupo, conta só quando uma pergunta nova é aberta (pelo `!quiz` ou pelo "Nova pergunta" da enquete) e renova à meia-noite de Brasília. O superadmin não tem limite. Responder não gasta o limite. `!perfil` mostra elo, posição, quanto falta para a próxima divisão e quizzes restantes; `!quiz elos` mostra a tabela.
+
+Valores anteriores: uma resposta errada no quiz ou desafio descontava 3 pontos no nível fácil, 2 no médio e 1 no difícil, tanto do ranking geral quanto da temporada. O placar do desafio recebe o mesmo desconto, ao fechar a pergunta, sem revelar o resultado antes de ambos responderem. O saldo pode ficar negativo. Tentativas repetidas e respostas inválidas não descontam novamente; não responder não gera penalidade. A revisão continua sem ganhos nem perdas. Esta atualização não executa outro reset.
 
 ### Superadmin, pausa e banimento
 
