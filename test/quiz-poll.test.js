@@ -24,16 +24,22 @@ test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async
     assert.deepEqual(r.poll,{id:poll.id,options:poll.values});
     assert.deepEqual(order.slice(-2),['direct','poll'],'texto direto chega antes da enquete');assert.match(sent.at(-1).text,/Vote na enquete abaixo/);
     const wrong=poll.values.find((_,i)=>i!==r.answer),right=poll.values[r.answer];
-    await vote('111',group,poll.id,[wrong]);assert.match(sent.at(-1).text,/Não foi dessa vez/);
-    const before=await score(group,'111');
-    // Trocar o voto não vale como nova tentativa.
+    let count=sent.length;
+    await vote('111',group,poll.id,[wrong]);assert.equal(sent.length,count,'erro não gera mensagem');
+    const before=await score(group,'111');assert.ok(before.points<0,'erro ainda desconta pontos');
+    // Trocar o voto não vale como nova tentativa e também não gera mensagem.
     await new Promise(resolve=>setTimeout(resolve,1100));await vote('111',group,poll.id,[right]);
-    assert.match(sent.at(-1).text,/já respondeu/);assert.deepEqual(await score(group,'111'),before);
-    const count=sent.length;
+    assert.equal(sent.length,count);assert.deepEqual(await score(group,'111'),before);
     await vote('222',group,'OUTRA-ENQUETE',[right]);await vote('222',group,poll.id,[]);await vote('222',group,poll.id,['opção inexistente']);
     assert.equal(sent.length,count,'votos de outras enquetes, removidos ou ilegíveis são ignorados');
-    await vote('222',group,poll.id,[right]);assert.match(sent.at(-1).text,/acertou/);assert.equal((await round(group)).winner,'222@s.whatsapp.net');
+    await vote('222',group,poll.id,[right]);assert.match(sent.at(-1).text,/acertou/);assert.equal(sent.at(-1).direct,true);assert.equal((await round(group)).winner,'222@s.whatsapp.net');
+    const menu=polls.at(-1);assert.deepEqual(order.slice(-2),['direct','poll'],'menu vem depois do anúncio');assert.deepEqual(menu.values,['▶️ Nova pergunta','🏆 Ver ranking']);
     const after=sent.length;await vote('333',group,poll.id,[right]);assert.equal(sent.length,after,'rodada encerrada ignora votos');
+    await vote('333',group,menu.id,['🏆 Ver ranking']);assert.match(sent.at(-1).text,/Ranking do quiz/);
+    const previous=(await round(group)).id;await vote('444',group,menu.id,['▶️ Nova pergunta']);
+    const next=await round(group);assert.notEqual(next.id,previous);assert.equal(next.status,'open');assert.equal(next.poll.id,polls.at(-1).id);
+    const opened=polls.length;await new Promise(resolve=>setTimeout(resolve,1100));await vote('555',group,menu.id,['▶️ Nova pergunta']);
+    assert.equal(polls.length,opened,'menu não abre outra rodada enquanto há pergunta aberta');
 });
 test('voto de banido é bloqueado e !unban libera',async()=>{
     const group='poll-ban@g.us';

@@ -228,12 +228,12 @@ app.post('/webhook', (req, res, next) => {
 export async function processMessage(message, instance) {
     const remoteJid=message.key?.remoteJid;
     if (!remoteJid?.endsWith('@g.us')) return;
-    // Voto na enquete do quiz vira "!quiz X" e segue o mesmo caminho de um comando digitado.
+    // Voto nas enquetes do quiz vira o comando equivalente e segue o mesmo caminho de um comando digitado.
     const pollUpdate=unwrapMessageContent(message.message).pollUpdateMessage;
     if (pollUpdate) {
         const vote=await quizPollVote(remoteJid,pollUpdate);
         if (!vote) return;
-        message.message={conversation:`!quiz ${vote.letter}`};
+        message.message={conversation:`!${vote.command}`};
         message.quizPollId=vote.pollId;
     }
     const contentNode=unwrapMessageContent(message.message);

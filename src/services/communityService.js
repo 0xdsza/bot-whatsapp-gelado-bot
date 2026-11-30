@@ -82,14 +82,27 @@ export function formatPollIntro(round,now=Date.now()){
 export async function attachQuizPoll(group,roundId,pollId,options){
     return store.update(s=>{const r=groupState(s,group).round;if(!r||r.id!==roundId||r.status!=='open')return false;r.poll={id:pollId,options};return true;});
 }
-// Converte um voto (já descriptografado pela API) na letra da rodada aberta.
+export const QUIZ_MENU_NEXT='▶️ Nova pergunta',QUIZ_MENU_RANKING='🏆 Ver ranking';
+export async function attachQuizMenu(group,pollId){
+    return store.update(s=>{groupState(s,group).quizMenu={id:pollId,options:[QUIZ_MENU_NEXT,QUIZ_MENU_RANKING]};return true;});
+}
+// Converte um voto (já descriptografado pela API) no comando equivalente:
+// enquete da rodada -> "quiz X"; enquete de menu -> "quiz" ou "quiz ranking".
 export async function quizPollVote(group,update,now=Date.now()){
-    const round=(await store.read()).groups[group]?.round;const pollId=update?.pollCreationMessageKey?.id;
-    if(!pollId||!round?.poll||round.poll.id!==pollId||round.status!=='open'||round.expiresAt<=now)return null;
-    const selected=update.vote?.selectedOptions||[];
-    if(!selected.length){if(update.vote?.encPayload)console.warn('Voto do quiz sem opção legível; verifique o cache de enquetes do WhatsMiau.');return null;}
+    const g=(await store.read()).groups[group];const round=g?.round;const pollId=update?.pollCreationMessageKey?.id;
+    const selected=update?.vote?.selectedOptions||[];
+    if(!pollId)return null;
+    const open=round?.status==='open'&&round.expiresAt>now;
+    const menu=g?.quizMenu?.id===pollId;
+    if(!menu&&!(open&&round.poll?.id===pollId))return null;
+    if(!selected.length){if(update.vote?.encPayload&&!menu)console.warn('Voto do quiz sem opção legível; verifique o cache de enquetes do WhatsMiau.');return null;}
+    if(menu){
+        if(selected[0]===QUIZ_MENU_RANKING)return {command:'quiz ranking',pollId};
+        if(selected[0]===QUIZ_MENU_NEXT&&!open)return {command:'quiz',pollId};
+        return null;
+    }
     const index=round.poll.options.indexOf(selected[0]);
-    return index>=0?{letter:'ABCD'[index],pollId}:null;
+    return index>=0?{command:'quiz '+'ABCD'[index],letter:'ABCD'[index],pollId}:null;
 }
 export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
     const answer=String(letter).toUpperCase();if(!/^[ABCD]$/.test(answer))throw new InputError('Responda com !quiz A, B, C ou D.');

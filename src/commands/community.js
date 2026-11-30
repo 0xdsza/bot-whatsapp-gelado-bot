@@ -3,7 +3,7 @@ import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
 import { recordEvent } from '../services/operationsService.js';
 import { isOwner,isGroupAdmin } from '../services/permissions.js';
 import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
-import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll } from '../services/communityService.js';
+import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT,QUIZ_MENU_RANKING } from '../services/communityService.js';
 const reply=(message,instance,text)=>sendReply(instance,message.key.remoteJid,text,message.key.id);
 const safe=handler=>async(message,instance,args)=>{try{await handler(message,instance,args);}catch(error){if(error instanceof InputError)await reply(message,instance,error.message);else throw error;}};
 const fullText=message=>message.message?.conversation||message.message?.extendedTextMessage?.text||message.message?.imageMessage?.caption||message.message?.videoMessage?.caption||'';
@@ -55,8 +55,12 @@ export const quizCommand=safe(async(message,instance,args)=>{
         await stopQuiz(message.key.remoteJid);await reply(message,instance,'Quiz encerrado pelo administrador.');return;
     }
     if(/^[abcd]$/.test(action||'')){
-        const result=await answerQuiz(message,action,Date.now(),{pollId:message.quizPollId});
-        await reply(message,instance,result.correct?`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • Total: ${result.points}\nEnvie !quiz para outra rodada.`:`❌ Não foi dessa vez. −${result.lost} ponto(s) • Total: ${result.points}.\nSua tentativa nesta rodada já foi usada. Aguarde o resultado ou a próxima pergunta.`);return;
+        let result;
+        try{result=await answerQuiz(message,action,Date.now(),{pollId:message.quizPollId});}
+        catch(error){if(message.quizPollId&&error instanceof InputError)return;throw error;}
+        // Erro não gera mensagem (os pontos são descontados mesmo assim); só o acerto é anunciado.
+        if(!result.correct)return;
+        await announceWinner(message,instance,`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • Total: ${result.points}`);return;
     }
     if(action==='temas'){
         await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade medio\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos três níveis.');return;
@@ -91,4 +95,15 @@ async function sendQuizPoll(message,instance,round){
     }
     await reply(message,instance,'⚠️ Não consegui abrir a enquete. Responda por texto:\n\n'+formatQuestion(round));
     return true;
+}
+
+// Acerto: texto direto e, em seguida, uma enquete que funciona como botões de "próxima" e "ranking".
+async function announceWinner(message,instance,text){
+    const group=message.key.remoteJid;
+    try{
+        await sendMessage(instance,group,text,[],{direct:true});
+        const sent=await sendPoll(instance,group,'Próxima rodada?',[QUIZ_MENU_NEXT,QUIZ_MENU_RANKING]);
+        if(sent?.key?.id){await attachQuizMenu(group,sent.key.id);return;}
+    }catch(error){console.error('Falha ao enviar menu do quiz:',error.response?.data||error.message);}
+    await reply(message,instance,text+'\nEnvie !quiz para outra rodada.');
 }
