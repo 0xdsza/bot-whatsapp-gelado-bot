@@ -1,95 +1,28 @@
-import { isOwner } from '../services/permissions.js';
-import { sendReply } from '../services/evolutionApi.js';
-import { banUser, unbanUser } from '../services/imageRankService.js';
-
-const banCommand = async (message, instance, args) => {
-    try {
-        console.log('🔍 BAN - Full message:', JSON.stringify(message, null, 2));
-        
-        // Check if message is from bot itself (fromMe: true)
-        const isFromBot = message.key.fromMe === true;
-        const requesterNumber = message.key.participant?.replace('@lid', '').replace('@s.whatsapp.net', '') || 
-            message.key.remoteJid?.replace('@s.whatsapp.net', '');
-        const isAdmin = isOwner(message);
-        
-        if (!isAdmin) {
-            await sendReply(
-                instance, 
-                message.key.remoteJid, 
-                '🚫 Apenas o administrador do bot pode usar este comando.', 
-                message.key.id
-            );
-            return;
-        }
-        
-        const remoteJid = message.key.remoteJid;
-        
-        // Check if unbanning
-        if (args && args[0] === 'unban') {
-            const mentions = message.contextInfo?.mentionedJid || 
-                            message.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
-            console.log('📋 BAN UNBAN - Mentions found:', mentions);
-            
-            if (mentions.length === 0) {
-                await sendReply(instance, remoteJid, '❌ Mencione alguém para desbanir!\nExemplo: !ban unban @pessoa', message.key.id);
-                return;
-            }
-            
-            const userNumber = mentions[0].replace('@lid', '').replace('@s.whatsapp.net', '');
-            const result = await unbanUser(userNumber);
-            await sendReply(instance, remoteJid, result, message.key.id);
-            return;
-        }
-        
-        // Banning
-        if (!args || args.length === 0) {
-            await sendReply(
-                instance,
-                remoteJid,
-                '🔨 *SISTEMA DE BAN* 🔨\n\n' +
-                'Banir: !ban @pessoa [horas] [motivo]\n' +
-                'Exemplo: !ban @João 24 spam\n\n' +
-                'Permanente: !ban @pessoa perm [motivo]\n' +
-                'Exemplo: !ban @João perm toxicidade\n\n' +
-                'Desbanir: !ban unban @pessoa',
-                message.key.id
-            );
-            return;
-        }
-        
-        const mentions = message.contextInfo?.mentionedJid || 
-                        message.message?.extendedTextMessage?.contextInfo?.mentionedJid || [];
-        console.log('📋 BAN - Mentions found:', mentions);
-        console.log('📋 BAN - Args:', args);
-        
-        if (mentions.length === 0) {
-            await sendReply(instance, remoteJid, '❌ Mencione alguém para banir!', message.key.id);
-            return;
-        }
-        
-        const userNumber = mentions[0].replace('@lid', '').replace('@s.whatsapp.net', '');
-        const durationArg = args[1]?.toLowerCase();
-        const reason = args.slice(2).join(' ');
-        
-        console.log('🔨 Banning:', userNumber, 'Duration:', durationArg, 'Reason:', reason);
-        
-        let duration;
-        if (durationArg === 'perm' || durationArg === 'permanente') {
-            duration = 'permanent';
-        } else {
-            duration = parseInt(durationArg);
-            if (isNaN(duration) || duration <= 0) {
-                await sendReply(instance, remoteJid, '❌ Duração inválida! Use um número de horas ou "perm"', message.key.id);
-                return;
-            }
-        }
-        
-        const result = await banUser(userNumber, reason, duration);
-        await sendReply(instance, remoteJid, result, message.key.id);
-    } catch (error) {
-        console.error('Error in ban command:', error);
-        await sendReply(instance, message.key.remoteJid, 'Erro ao processar ban.', message.key.id);
-    }
-};
-
-export default banCommand;
+import {isOwner} from '../services/permissions.js';
+import {sendReply} from '../services/evolutionApi.js';
+import {banUser,unbanUser} from '../services/imageRankService.js';
+import {prepareMessageIdentity,resolveGroupIdentity,normalizedJid} from '../services/messageIdentityService.js';
+const mentions=m=>m.contextInfo?.mentionedJid||m.message?.extendedTextMessage?.contextInfo?.mentionedJid||[];
+export default async function banCommand(message,instance,args=[],commandName){
+    const reply=text=>sendReply(instance,message.key.remoteJid,text,message.key.id);
+    if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
+    if(!isOwner(message)){await reply('🔒 Apenas o superadmin do bot pode banir ou desbanir.');return;}
+    const command=commandName?'!'+commandName:(message.message?.conversation||message.message?.extendedTextMessage?.text||'').trim().split(/\s+/)[0]?.toLowerCase();
+    const remove=command==='!desbanir'||['unban','desbanir'].includes(args[0]?.toLowerCase());
+    const offset=remove&&command!=='!desbanir'?1:0;
+    const raw=mentions(message)[0]||(/^\d{8,15}$/.test(args[offset]||'')?`${args[offset]}@s.whatsapp.net`:null);
+    if(!raw){await reply('🔨 *Ban global do bot*\n!ban @pessoa perm motivo\n!ban @pessoa 24 motivo\n!ban @pessoa (permanente)\n!desbanir @pessoa ou !ban unban @pessoa\nO contato fica bloqueado em todos os grupos.');return;}
+    if(!normalizedJid(raw)){await reply('Mencione uma pessoa válida ou informe seu telefone com DDI.');return;}
+    let target;
+    try{target=await resolveGroupIdentity(message.key.remoteJid,raw,instance,{refresh:true});}
+    catch{await reply('Não consegui confirmar o telefone e o LID desse contato. Tente novamente.');return;}
+    if(remove){await reply(await unbanUser(target.phone,target.aliases));return;}
+    const protectedMessage={key:{remoteJid:message.key.remoteJid,participant:`${target.phone}@s.whatsapp.net`}};
+    if(isOwner(protectedMessage)){await reply('🔒 O superadmin não pode ser banido.');return;}
+    const value=args[1]?.toLowerCase()||'perm';let duration;
+    if(['perm','permanente'].includes(value))duration='permanent';
+    else if(/^\d+$/.test(value)&&Number(value)>0&&Number(value)<=87600)duration=Number(value);
+    else{await reply('Duração inválida. Use horas (até 87600) ou perm. Exemplo: !ban @pessoa 24 spam');return;}
+    const reason=args.slice(2).join(' ').replace(/[\r\n]/g,' ').slice(0,300);
+    await reply(await banUser(target.phone,reason,duration,target.aliases)+'\nEsse contato não poderá usar o bot em nenhum grupo.');
+}

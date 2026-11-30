@@ -96,6 +96,14 @@ const helpCommand = async (message, instance) => {
 • !ping - Verifica se o bot está online
 • !ajuda - Mostra esta mensagem
 
+🔒 *Superadmin do bot*
+• !pausar - Pausa somente este grupo
+• !continuar / !retomar - Retoma mesmo se o grupo estiver pausado
+• !bot status - Consulta o estado do grupo
+• !ban @pessoa perm motivo - Bloqueia o contato em todos os grupos
+• !ban @pessoa 24 motivo - Bloqueia por horas
+• !desbanir @pessoa - Libera o contato
+
 🛠️ *Personalizados*
 ${customCommandsList}
 

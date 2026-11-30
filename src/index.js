@@ -1,3 +1,6 @@
+import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from './services/moderationService.js';
+import {isOwner} from './services/permissions.js';
+import {prepareMessageIdentity} from './services/messageIdentityService.js';
 import {recordCommandActivity} from './services/activityService.js';
 import express from 'express';
 import dotenv from 'dotenv';
@@ -240,9 +243,15 @@ export async function processMessage(message, instance) {
         console.log('Comando:',JSON.stringify({command:incomingCommand,group:remoteJid,fromMe:message.key.fromMe===true,hasActor:!!actorId(message),reason}));
         await recordEvent('info',`!${incomingCommand} — ${reason} — ${remoteJid}`);
     };
-    if (!(await groupAllows(remoteJid))) {await trace('grupo pausado');return;}
+    if(administrativeControls.has(incomingCommand)&&!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
+    const administrativeOverride=administrativeControls.has(incomingCommand)&&isOwner(message);
+    if (!administrativeOverride&&!(await groupAllows(remoteJid))) {await trace('grupo pausado');return;}
+    const relevant=incomingCommand||contentNode.reactionMessage||contentNode.reaction||contentNode.imageMessage||contentNode.videoMessage||contentNode.stickerMessage||contentNode.documentMessage||contentNode.audioMessage||['make','cron','register'].some(type=>getFlow(type,message));
+    if(!relevant)return;
     if (await hasIncoming(instance,message)) {await trace('mensagem duplicada');return;}
     message.message=unwrapMessageContent(message.message);
+    const ban=await blockedUser(message,instance);
+    if(ban){if(!ban.identityUnavailable)cancelFlow(message);if(!(await claimIncoming(instance,message)))return;await trace('usuário bloqueado');if(incomingCommand&&shouldNotifyBan(message))await sendReply(instance,remoteJid,banNotice(ban),message.key.id);return;}
     await cacheIncomingMedia(message);
     const reaction=message.message?.reactionMessage || message.message?.reaction;
     if (reaction) {
@@ -253,8 +262,8 @@ export async function processMessage(message, instance) {
     }
     const content=getMessageText(message.message).trim();
     const command=content.startsWith('!')?content.slice(1).trim().split(/\s+/)[0].toLowerCase():null;
-    if (command && !(await groupAllows(remoteJid,command))) {await trace('comando desativado no grupo');return;}
-    if (command && !(await allowRate(remoteJid,actorId(message),Date.now(),commandRateKey(command,content.slice(1).trim().split(/\s+/).slice(1))))) {
+    if (command && !administrativeOverride && !(await groupAllows(remoteJid,command))) {await trace('comando desativado no grupo');return;}
+    if (command && !administrativeOverride && !(await allowRate(remoteJid,actorId(message),Date.now(),commandRateKey(command,content.slice(1).trim().split(/\s+/).slice(1))))) {
         await trace(actorId(message)?'limite de comandos':'remetente não identificado');
         if (actorId(message) && shouldWarnRate(remoteJid)) await sendReply(instance,remoteJid,'⏳ Muitos comandos em sequência. Aguarde alguns segundos e tente novamente.',message.key.id);
         return;

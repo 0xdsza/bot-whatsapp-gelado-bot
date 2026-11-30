@@ -251,3 +251,18 @@ Perguntas dos jogos conferidas em páginas oficiais da Riot: [guia de LoL](https
 ### Penalidade por erro
 
 Uma resposta errada no quiz ou desafio desconta 3 pontos no nível fácil, 2 no médio e 1 no difícil, tanto do ranking geral quanto da temporada. O placar do desafio recebe o mesmo desconto, ao fechar a pergunta, sem revelar o resultado antes de ambos responderem. O saldo pode ficar negativo. Tentativas repetidas e respostas inválidas não descontam novamente; não responder não gera penalidade. A revisão continua sem ganhos nem perdas. Esta atualização não executa outro reset.
+
+### Superadmin, pausa e banimento
+
+O telefone `5522991013760` é superadmin em `src/config.js`, mesmo quando a mensagem não vem marcada como `fromMe`. Contas do próprio bot (`fromMe`) e os IDs adicionais de `BOT_OWNER_IDS` continuam autorizados. Um LID só recebe essa permissão depois de ser relacionado ao telefone pelos participantes retornados pela API; nome, menção e campos de identidade enviados no texto não concedem acesso.
+
+- `!pausar`: desativa apenas o grupo atual; os demais continuam com suas próprias permissões.
+- `!continuar` ou `!retomar`: reativa o grupo atual mesmo quando pausado ou com o comando desmarcado no painel. Esses controles de recuperação são exclusivos do superadmin e não ficam presos ao limite de comandos do grupo.
+- `!bot pausar`, `!bot continuar` e `!bot status` são alternativas.
+- `!ban @pessoa perm motivo` ou simplesmente `!ban @pessoa`: ban global permanente do bot.
+- `!ban @pessoa 24 motivo`: ban global por horas inteiras (1 a 87600).
+- `!desbanir @pessoa` ou `!ban unban @pessoa`: remove o ban global.
+
+O ban impede comandos, respostas de quiz/desafio, reações de votação e continuação de fluxos por mídia, inclusive em outros grupos. Telefone e LID são gravados juntos, permitindo verificar o bloqueio após reiniciar. Bans antigos são reconhecidos pelo vínculo confirmado pela API e enriquecidos sem alterar seu prazo. Bans temporários expiram automaticamente. O superadmin está protegido contra ban; administradores de grupo não ganham acesso aos controles globais. Banir não remove a pessoa do grupo do WhatsApp.
+
+A pausa usa a mesma permissão persistente do painel; temporizadores e agendamentos continuam respeitando grupos pausados. As listas de comandos desabilitados de cada grupo não são substituídas ao pausar ou retomar. Não há reset de pontos ou saldos nesta atualização.

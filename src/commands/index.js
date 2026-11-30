@@ -1,3 +1,7 @@
+import groupControlCommand from './moderation.js';
+import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from '../services/moderationService.js';
+import {isOwner} from '../services/permissions.js';
+import {prepareMessageIdentity} from '../services/messageIdentityService.js';
 import {albumCommand,tradeCommand} from './album.js';
 import {reviewCommand,challengeCommand,seasonCommand} from './learning.js';
 import {enqueteCommand,lembreteCommand,aniversarioCommand,sorteioCommand,quizCommand} from './community.js';
@@ -45,9 +49,9 @@ import dueldadoCommand from './dueldado.js';
 import jokenpoCommand from './jokenpo.js';
 import admCommand from './adm.js';
 import { getCustomCommand } from '../services/customCommandService.js';
-import { checkBan } from '../services/imageRankService.js';
 
 export const commands = {
+    pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,
     revisao:reviewCommand,desafio:challengeCommand,temporada:seasonCommand,album:albumCommand,trocar:tradeCommand,
     enquete:enqueteCommand,lembrete:lembreteCommand,aniversario:aniversarioCommand,sorteio:sorteioCommand,quiz:quizCommand,
     'ajuda': helpCommand,
@@ -102,7 +106,7 @@ export const commands = {
 const handleCommand = async (message, command, instance) => {
     const normalizedCommand = (command || '').trim();
     const parts = normalizedCommand ? normalizedCommand.split(/\s+/) : [];
-    const commandName = parts[0];
+    const commandName = parts[0]?.toLowerCase();
     const args = parts.slice(1);
     const commandHandler = Object.hasOwn(commands,commandName) ? commands[commandName] : null;
 
@@ -110,43 +114,20 @@ const handleCommand = async (message, command, instance) => {
         return;
     }
 
-    if (!(await groupAllows(message.key.remoteJid, commandName))) return;
+    if(administrativeControls.has(commandName)&&!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
+    const administrativeOverride=administrativeControls.has(commandName)&&isOwner(message);
+    if (!administrativeOverride&&!(await groupAllows(message.key.remoteJid, commandName))) return;
+    const ban=await blockedUser(message,instance);
+    if(ban){if(shouldNotifyBan(message)){const {sendReply}=await import('../services/evolutionApi.js');await sendReply(instance,message.key.remoteJid,banNotice(ban),message.key.id);}return;}
     if (!(await authorizeCommand(commandName, message, instance))) {
         const { sendReply } = await import('../services/evolutionApi.js');
         await sendReply(instance, message.key.remoteJid, '🔒 Este comando exige permissão de administrador. Ban, reset e criação de comandos são exclusivos do dono do bot.', message.key.id);
         return;
     }
-    // Check if user is banned (except for ban command itself)
-    if (commandName !== 'ban') {
-        const userNumber = message.key.participant?.replace('@lid', '').replace('@s.whatsapp.net', '') || 
-                          message.key.remoteJid?.replace('@s.whatsapp.net', '');
-        
-        const ban = await checkBan(userNumber);
-        if (ban) {
-            const { sendReply } = await import('../services/evolutionApi.js');
-            
-            let banMsg = '🚫 *VOCÊ ESTÁ BANIDO* 🚫\n\n';
-            banMsg += `📋 Motivo: ${ban.reason}\n`;
-            
-            if (ban.until) {
-                const now = Date.now();
-                const remaining = ban.until - now;
-                const hours = Math.floor(remaining / (1000 * 60 * 60));
-                const minutes = Math.floor((remaining % (1000 * 60 * 60)) / (1000 * 60));
-                banMsg += `⏰ Expira em: ${hours}h ${minutes}min`;
-            } else {
-                banMsg += `⚠️ Ban permanente`;
-            }
-            
-            await sendReply(instance, message.key.remoteJid, banMsg, message.key.id);
-            return;
-        }
-    }
-
     // Se tiver handler nativo, executa
     if (commandHandler) {
         try {
-            await commandHandler(message, instance, args);
+            await commandHandler(message, instance, args, commandName);
         } catch (error) {
             console.error('Erro ao processar comando:', error.message);
             await recordEvent('error', `Falha no comando !${commandName}.`);

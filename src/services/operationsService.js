@@ -82,3 +82,8 @@ export function commandRateKey(command,args=[]) {
     if(command==='aniversario'&&['cadastrar','lista','listar','remover'].includes(action))return `aniversario:${action==='listar'?'lista':action}`;
     return command;
 }
+
+export async function setGroupEnabled(id,enabled){
+    if(!id?.endsWith('@g.us')||typeof enabled!=='boolean')throw new Error('Grupo inválido.');
+    return store.update(s=>{const group=s.groups[id];if(!group)throw new Error('Grupo não encontrado.');group.enabled=enabled;return group;});
+}

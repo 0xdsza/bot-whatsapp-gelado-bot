@@ -1323,13 +1323,17 @@ const giftToUserImpl = async (giverNumber, receiverNumber) => {
 
 // --- Ban Logic ---
 
-const banUserImpl = async (userNumber, reason, duration) => {
+const banUserImpl = async (userNumber, reason, duration, aliases = []) => {
     await loadDb();
     
+    if(duration!=='permanent'&&(!Number.isInteger(duration)||duration<1||duration>87600))throw new InputError('Duração inválida: use de 1 a 87600 horas ou perm.');
+    const ids=[...new Set([userNumber,...aliases].map(value=>String(value).split('@')[0].split(':')[0]))];
+    for(const [key,ban]of Object.entries(imageDb.bannedUsers))if(ids.some(id=>key===id||ban.aliases?.includes(id)))delete imageDb.bannedUsers[key];
     const until = duration === 'permanent' ? null : Date.now() + (duration * 60 * 60 * 1000);
     
     imageDb.bannedUsers[userNumber] = {
-        reason: reason || 'Sem motivo especificado',
+        reason: String(reason || 'Sem motivo especificado').slice(0,300),
+        aliases: ids,
         until: until
     };
     
@@ -1342,34 +1346,32 @@ const banUserImpl = async (userNumber, reason, duration) => {
     }
 };
 
-const unbanUserImpl = async (userNumber) => {
-    await loadDb();
-    
-    if (!imageDb.bannedUsers[userNumber]) {
-        return '❌ Este usuário não está banido.';
-    }
-    
-    delete imageDb.bannedUsers[userNumber];
-    await saveDb();
-    
-    return '✅ Usuário desbanido com sucesso!';
+const banKeys=values=>new Set((Array.isArray(values)?values:[values]).filter(Boolean).map(v=>String(v).split('@')[0].split(':')[0]));
+const matchingBan=(ids,key,ban)=>ids.has(key)||ban.aliases?.some(id=>ids.has(id));
+const unbanUserImpl = async (userNumber, aliases = []) => {
+    await loadDb();const ids=banKeys([userNumber,...aliases]);let removed=0;
+    for(const [key,ban]of Object.entries(imageDb.bannedUsers))if(matchingBan(ids,key,ban)){delete imageDb.bannedUsers[key];removed++;}
+    if(!removed)return '❌ Este usuário não está banido.';await saveDb();return '✅ Usuário desbanido em todos os grupos do bot.';
 };
-
 const checkBanImpl = async (userNumber) => {
-    await loadDb();
-    
-    const ban = imageDb.bannedUsers[userNumber];
-    if (!ban) return null;
-    
-    // Check if temporary ban expired
-    if (ban.until && ban.until < Date.now()) {
-        delete imageDb.bannedUsers[userNumber];
-        await saveDb();
-        return null;
+    await loadDb();const ids=banKeys(userNumber);let active=null,expired=false;
+    for(const [key,ban]of Object.entries(imageDb.bannedUsers))if(matchingBan(ids,key,ban)){
+        if(ban.until&&ban.until<=Date.now()){delete imageDb.bannedUsers[key];expired=true;}else active=ban;
     }
-    
-    return ban;
+    if(expired)await saveDb();return active;
 };
+const hasLegacyBansImpl=async()=>{
+    await loadDb();return Object.values(imageDb.bannedUsers).some(b=>(b.aliases?.length||0)<2&&(!b.until||b.until>Date.now()));
+};
+export const hasLegacyBans=inGroup(()=>'__moderation__',hasLegacyBansImpl);
+
+const rememberBanIdentityImpl=async(phone,aliases)=>{
+    await loadDb();const ids=banKeys([phone,...aliases]);
+    for(const [key,ban]of Object.entries(imageDb.bannedUsers))if(matchingBan(ids,key,ban)){
+        delete imageDb.bannedUsers[key];imageDb.bannedUsers[phone]={...ban,aliases:[...new Set([...ids,...(ban.aliases||[])])]};await saveDb();return;
+    }
+};
+export const rememberBanIdentity=inGroup(()=>'__moderation__',rememberBanIdentityImpl);
 
 // --- Profile Logic ---
 
