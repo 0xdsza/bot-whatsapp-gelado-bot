@@ -61,6 +61,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
         catch(error){if(message.quizPollId&&error instanceof InputError)return;throw error;}
         // Erro não gera mensagem (os pontos são descontados mesmo assim); só o acerto é anunciado.
         if(!result.correct)return;
+        if(result.star){await announceWinner(message,instance,`🌠⭐ *${result.name} capturou a Estrela da Sorte!*\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos (dobro!) • ${result.points} pts • ${result.elo}\n⭐ Estrelas capturadas: ${result.stars}${result.promoted?`\n⬆️ Subiu para *${result.promoted}*!`:''}`);return;}
         await announceWinner(message,instance,`✅ ${result.name} acertou!\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos • ${result.points} pts • ${result.elo}${result.promoted?`\n⬆️ Subiu para *${result.promoted}*!`:''}`);return;
     }
     if(action==='elos'||action==='elo'){

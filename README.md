@@ -250,6 +250,10 @@ Perguntas dos jogos conferidas em páginas oficiais da Riot: [guia de LoL](https
 
 ### Penalidade por erro
 
+### Estrela da Sorte (30/11/2026)
+
+Uma pergunta difícil que vale pontos em dobro (+16) para o primeiro acerto, com erro normal (−3). Dura 90 segundos e não gasta o limite diário. Cai 2 vezes por dia em horário sorteado, uma entre 10h e 16h e outra entre 16h e 22h de Brasília, sempre em um grupo ativo no bot, com o quiz liberado e com quiz jogado nos últimos 3 dias. O dono usa `!star` para escolher o grupo por enquete (só o voto do dono conta), `!star N` para escolher pela lista ou `!star aqui`. Se houver uma pergunta aberta no grupo, a estrela espera ela terminar. O anúncio tem suspense ("algo brilha no céu"), a enquete e uma mensagem própria quando a estrela se apaga. `!perfil` mostra as estrelas capturadas. Código em `src/services/starService.js` e `src/commands/star.js`.
+
 ### Novas perguntas e notas da atualização (30/11/2026)
 
 O banco passou de 228 para 420 perguntas: +100 de conhecimentos gerais, +20 de Valorant, +12 de League of Legends, +30 de Direito e Constituição (CF/88) e +30 de Farmácia, todas com explicação (`src/content/quizQuestionsV6.js`). Os temas novos são `!quiz tema direito` (ou `constituicao`) e `!quiz tema farmacia`. `!update` (ou `!novidades`) mostra as notas da atualização, mantidas em `src/commands/update.js`. `!perfil` mostra só o perfil do quiz; `!me` e `!profile` continuam com o perfil completo.

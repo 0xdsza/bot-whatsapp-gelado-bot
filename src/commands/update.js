@@ -29,6 +29,13 @@ export const updateNotes = `📢 *Notas da atualização • 30/11/2026*
 • 100 de conhecimentos gerais, 20 de Valorant, 12 de LoL, 30 de Direito e Constituição e 30 de Farmácia.
 • Novos temas: !quiz tema direito e !quiz tema farmacia.
 
+🌠 *Estrela da Sorte*
+• 2 vezes por dia, em horário sorteado (uma entre 10h e 16h e outra entre 16h e 22h), uma estrela cai em um grupo com quiz ativo.
+• Ela traz uma pergunta *difícil* que vale *pontos em dobro* para o primeiro acerto.
+• São 90 segundos para responder, e a estrela não gasta o limite diário.
+• O dono também pode lançar uma estrela com !star.
+• O !perfil mostra quantas estrelas cada um capturou.
+
 🗳️ *Quiz por enquete*
 • Vote na enquete ou use !quiz A. Vale o primeiro voto.
 • Erros não geram mensagem; só o acerto é anunciado.

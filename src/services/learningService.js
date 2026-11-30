@@ -54,7 +54,7 @@ function applyQuizDelta(g,actor,name,delta,correct,now){
     return {...score,delta};
 }
 export function awardQuizPoints(g,actor,name,now=Date.now(),round){
-    const awarded=quizPoints(round?.difficulty);
+    const awarded=quizPoints(round?.difficulty)*(round?.multiplier||1);
     return {...applyQuizDelta(g,actor,name,awarded,true,now),awarded};
 }
 export function penalizeQuizPoints(g,actor,name,now=Date.now(),round){

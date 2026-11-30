@@ -94,7 +94,14 @@ export async function attachQuizMenu(group,pollId){
 // Converte um voto (já descriptografado pela API) no comando equivalente:
 // enquete da rodada -> "quiz X"; enquete de menu -> "quiz" ou "quiz ranking".
 export async function quizPollVote(group,update,now=Date.now()){
-    const g=(await store.read()).groups[group];const round=g?.round;const pollId=update?.pollCreationMessageKey?.id;
+    const state=await store.read();
+    // Enquete do !star: só escolhe o grupo de destino; o dono é conferido no webhook.
+    const picker=state.starPicker;
+    if(picker?.id&&picker.id===update?.pollCreationMessageKey?.id&&picker.group===group){
+        const index=picker.labels.indexOf(update.vote?.selectedOptions?.[0]);
+        return index>=0?{command:`star ${index+1}`,pollId:picker.id,starPicker:true}:null;
+    }
+    const g=state.groups[group];const round=g?.round;const pollId=update?.pollCreationMessageKey?.id;
     const selected=update?.vote?.selectedOptions||[];
     if(!pollId)return null;
     const open=round?.status==='open'&&round.expiresAt>now;
@@ -123,7 +130,8 @@ export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
         if(!correct){const score=penalizeQuizPoints(g,actor,displayName(message),now,round);return {correct:false,lost:score.lost,points:score.points};}
         round.status='answered';round.winner=actor;
         const before=eloFor(g.scores[actor]?.points);const score=awardQuizPoints(g,actor,displayName(message),now,round);const elo=eloFor(score.points);
-        return {correct:true,elo:elo.label,promoted:elo.label!==before.label?elo.label:null,name:score.name,points:score.points,awarded:score.awarded,answer:round.options[round.answer],explanation:explanationText(round)};
+        if(round.star)g.stats[actor].stars=(g.stats[actor].stars||0)+1;
+        return {correct:true,star:!!round.star,stars:g.stats[actor].stars||0,elo:elo.label,promoted:elo.label!==before.label?elo.label:null,name:score.name,points:score.points,awarded:score.awarded,answer:round.options[round.answer],explanation:explanationText(round)};
     });
 }
 export async function quizRanking(group){return Object.values((await store.read()).groups[group]?.scores||{}).map(s=>({...s,points:Math.max(0,s.points),elo:eloFor(s.points).label})).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);}
@@ -133,7 +141,7 @@ export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
     for(const [group,existing]of Object.entries(snapshot.groups)){
         if(existing.round?.status==='open'&&existing.round.expiresAt<=now&&await groupAllows(group,'quiz')){
             const expired=await store.update(s=>{const r=groupState(s,group).round;if(!r||r.status!=='open'||r.expiresAt>now)return null;r.status='expired';return r;});
-            if(expired)try{await send(instance,group,`⏰ Tempo do quiz encerrado!\nResposta: ${'ABCD'[expired.answer]}) ${expired.options[expired.answer]}\n💡 ${explanationText(expired)}\nEnvie !quiz para outra pergunta.`);}catch(error){await recordEvent('error','Falha ao anunciar encerramento do quiz.');}
+            if(expired)try{await send(instance,group,expired.star?`💨 *A Estrela da Sorte se apagou...*\nNinguém acertou a tempo.\nResposta: ${'ABCD'[expired.answer]}) ${expired.options[expired.answer]}\n💡 ${explanationText(expired)}`:`⏰ Tempo do quiz encerrado!\nResposta: ${'ABCD'[expired.answer]}) ${expired.options[expired.answer]}\n💡 ${explanationText(expired)}\nEnvie !quiz para outra pergunta.`);}catch(error){await recordEvent('error','Falha ao anunciar encerramento do quiz.');}
         }
         if(date.hour<9||!(await groupAllows(group,'aniversario')))continue;
         for(const [actor,birthday]of Object.entries(existing.birthdays||{})){

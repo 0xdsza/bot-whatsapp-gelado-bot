@@ -13,6 +13,7 @@ import { handleImageRegistrationStep, handleReaction } from './services/imageRan
 import { installErrorLog } from './services/loggingService.js';
 import { mountAdmin } from './services/adminService.js';
 import { startCommunityTimers, quizPollVote } from './services/communityService.js';
+import { startStarTimers } from './services/starService.js';
 import { startMonitoring } from './services/monitorService.js';
 import { startBackups } from './services/backupService.js';
 import { startScheduler } from './services/cronService.js';
@@ -233,6 +234,8 @@ export async function processMessage(message, instance) {
     if (pollUpdate) {
         const vote=await quizPollVote(remoteJid,pollUpdate);
         if (!vote) return;
+        // Só o dono escolhe o destino da Estrela da Sorte; votos de outros são ignorados em silêncio.
+        if (vote.starPicker && !isOwner(message)) { try { await prepareMessageIdentity(message, instance); } catch {} if (!isOwner(message)) return; }
         message.message={conversation:`!${vote.command}`};
         message.quizPollId=vote.pollId;
     }
@@ -311,6 +314,7 @@ export async function startServer() {
     await startScheduler();
     startMonitoring();
     startCommunityTimers();
+    startStarTimers();
     const server=app.listen(PORT,()=>console.log(`Gelado Bot online na porta ${PORT}`));
     return server;
 }

@@ -18,7 +18,7 @@ const profileCommand = async (message, instance, args = [], commandName) => {
             `🎖️ Elo: *${elo.label}* • ${elo.points} pts • Posição: ${learning.position?learning.position+'º':'—'}`,
             elo.next?`📈 Faltam ${elo.toNext} pts para ${elo.next} (divisão: ${elo.min}–${elo.max})`:'👑 Elo máximo alcançado',
             `🎯 Quizzes hoje: ${learning.quizzesToday}/${elo.dailyLimit} • restam ${left} (renova à meia-noite)`,
-            `✅ ${learning.score.wins} acertos premiados`,
+            `✅ ${learning.score.wins} acertos premiados • ⭐ ${stats?.stars||0} Estrela(s) da Sorte`,
             stats?`📊 Respostas: ${stats.attempts} • ✔️ ${stats.correct} certas • ✖️ ${stats.attempts-stats.correct} erradas • Precisão ${stats.attempts?Math.round(stats.correct/stats.attempts*100):0}%`:'Precisão e temas começarão a ser registrados nas próximas respostas.',
             ...(Object.keys(stats?.byTheme||{}).length?['','📚 *Por tema*']:[]),
             ...Object.entries(stats?.byTheme||{}).sort((a,b)=>b[1].attempts-a[1].attempts).map(([name,s])=>`• ${name}: ${s.correct}/${s.attempts} (${Math.round(s.correct/s.attempts*100)}%)`),
