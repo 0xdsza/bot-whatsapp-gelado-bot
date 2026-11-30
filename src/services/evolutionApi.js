@@ -21,8 +21,9 @@ const api = axios.create({
 /**
  * Envia uma mensagem de texto
  */
-export const sendMessage = async (instance, remoteJid, text, mentions = []) => {
-    if (!mentions.length) return publishNotification({ telefone: remoteJid, mensagem: text });
+// direct: envia pela API em vez da fila, quando a ordem em relação a outra mensagem importa.
+export const sendMessage = async (instance, remoteJid, text, mentions = [], { direct = false } = {}) => {
+    if (!mentions.length && !direct) return publishNotification({ telefone: remoteJid, mensagem: text });
     try {
         const payload = {
             number: remoteJid,

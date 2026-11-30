@@ -73,18 +73,22 @@ export const quizCommand=safe(async(message,instance,args)=>{
     }else if(action==='aleatorio')options={theme:null,difficulty:null};
     else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz ranking ou !quiz parar.');
     const result=await startQuiz(message,Date.now(),options);
-    if(!result.existing&&await sendQuizPoll(message,instance,result.round)){await reply(message,instance,formatPollIntro(result.round));return;}
+    if(!result.existing&&await sendQuizPoll(message,instance,result.round))return;
     await reply(message,instance,(result.existing?'Já existe uma pergunta aberta. Conclua esta rodada antes de mudar o filtro.\n\n':'')+formatQuestion(result.round));
 });
-// A enquete é opcional: se a API falhar, a pergunta segue em texto com !quiz A.
+// O texto vai direto pela API e é aguardado antes da enquete, para chegar primeiro.
+// Sem texto, cai na pergunta em texto; sem enquete, a pergunta completa vai em seguida.
 async function sendQuizPoll(message,instance,round){
     const group=message.key.remoteJid;const options=quizPollOptions(round);
+    try{await sendMessage(instance,group,formatPollIntro(round),[],{direct:true});}
+    catch(error){console.error('Falha ao enviar introdução do quiz:',error.response?.data||error.message);return false;}
     try{
         const sent=await sendPoll(instance,group,quizPollName(round),options);const id=sent?.key?.id;
-        return !!id&&await attachQuizPoll(group,round.id,id,options);
+        if(id&&await attachQuizPoll(group,round.id,id,options))return true;
     }catch(error){
         console.error('Falha ao enviar enquete do quiz:',error.response?.data||error.message);
         await recordEvent('error','Falha ao enviar enquete do quiz; pergunta enviada em texto.');
-        return false;
     }
+    await reply(message,instance,'⚠️ Não consegui abrir a enquete. Responda por texto:\n\n'+formatQuestion(round));
+    return true;
 }

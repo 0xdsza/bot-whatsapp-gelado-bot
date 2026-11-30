@@ -2,10 +2,11 @@ import test,{mock} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';
 process.env.BOT_DATA_DIR=await fs.mkdtemp(path.join(os.tmpdir(),'bot-quiz-poll-'));process.env.BOT_NO_LISTEN='true';process.env.BOT_OWNER_IDS='';
-const owner='5522991013760',sent=[],polls=[];let pollFails=false;
-const reply=async(instance,group,text)=>{sent.push({group,text});return {key:{id:crypto.randomUUID()}};};
-const sendPoll=async(instance,group,name,values)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,id});return {key:{id}};};
-mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage:reply,sendImage:reply,sendPoll,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
+const owner='5522991013760',sent=[],polls=[],order=[];let pollFails=false,directFails=false;
+const reply=async(instance,group,text)=>{sent.push({group,text});order.push('text');return {key:{id:crypto.randomUUID()}};};
+const sendMessage=async(instance,group,text,mentions,options)=>{if(options?.direct&&directFails)throw Error('api offline');sent.push({group,text,direct:!!options?.direct});order.push(options?.direct?'direct':'text');return {key:{id:crypto.randomUUID()}};};
+const sendPoll=async(instance,group,name,values)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,id});order.push('poll');return {key:{id}};};
+mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
 const {processMessage}=await import('../src/index.js');
 const {communityStore}=await import('../src/services/communityStore.js');
 const cards=await import('../src/services/imageRankService.js');
@@ -20,7 +21,8 @@ test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async
     const group='poll@g.us';await run('!quiz','111',group);
     const poll=polls.at(-1);const r=await round(group);
     assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.ok(poll.name.includes(r.text));
-    assert.deepEqual(r.poll,{id:poll.id,options:poll.values});assert.match(sent.at(-1).text,/Vote na enquete/);
+    assert.deepEqual(r.poll,{id:poll.id,options:poll.values});
+    assert.deepEqual(order.slice(-2),['direct','poll'],'texto direto chega antes da enquete');assert.match(sent.at(-1).text,/Vote na enquete abaixo/);
     const wrong=poll.values.find((_,i)=>i!==r.answer),right=poll.values[r.answer];
     await vote('111',group,poll.id,[wrong]);assert.match(sent.at(-1).text,/Não foi dessa vez/);
     const before=await score(group,'111');
@@ -42,7 +44,12 @@ test('voto de banido é bloqueado e !unban libera',async()=>{
     assert.equal(await cards.checkBan(['444','900004']),null);
     await vote('444',group,poll.id,[poll.values[r.answer]]);assert.match(sent.at(-1).text,/acertou/);
 });
-test('falha ao enviar enquete mantém a pergunta em texto',async()=>{
+test('falha ao enviar enquete manda a pergunta completa depois da introdução',async()=>{
     pollFails=true;const group='poll-fallback@g.us';await run('!quiz','111',group);pollFails=false;
+    assert.match(sent.at(-2).text,/Vote na enquete abaixo/);assert.match(sent.at(-1).text,/Não consegui abrir a enquete/);
     assert.match(sent.at(-1).text,/Responda com \*!quiz A\*/);assert.match(sent.at(-1).text,/A\) /);assert.equal((await round(group)).poll,undefined);
+});
+test('falha no texto direto não abre enquete e usa a pergunta em texto',async()=>{
+    directFails=true;const before=polls.length;const group='direct-fallback@g.us';await run('!quiz','111',group);directFails=false;
+    assert.equal(polls.length,before);assert.match(sent.at(-1).text,/Responda com \*!quiz A\*/);assert.doesNotMatch(sent.at(-1).text,/Não consegui abrir/);
 });
