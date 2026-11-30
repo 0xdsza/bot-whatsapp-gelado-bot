@@ -14,7 +14,6 @@ export const STAR_MULTIPLIER=2,STAR_DURATION=90000,STARS_PER_DAY=2;
 const WINDOW_START=10,WINDOW_END=22;// horário de Brasília
 const ACTIVE_WINDOW=3*86400000;// grupo com quiz nos últimos 3 dias
 const PICKER_TTL=3600000;
-const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
 const brasiliaMidnight=day=>Date.parse(`${day}T00:00:00-03:00`);
 
 // Duas quedas por dia: uma entre 10h e 16h e outra entre 16h e 22h, em minuto sorteado.
@@ -23,11 +22,15 @@ export function planStars(day,pick=randomInt){
     return Array.from({length:STARS_PER_DAY},(_,i)=>from+i*half+pick(Math.floor(half/60000))*60000);
 }
 
-// Grupos que podem receber a estrela: ativos no bot e com o quiz liberado, por nome.
+// A estrela só cai nos grupos de STAR_GROUPS (padrão: É o kikas), se estiverem ativos e com quiz liberado.
+const DEFAULT_STAR_GROUPS='557399910230-1628371824@g.us';
+export const starGroups=()=>(process.env.STAR_GROUPS||DEFAULT_STAR_GROUPS).split(',').map(v=>v.trim()).filter(Boolean);
+// Depois da mensagem de suspense, a pergunta cai entre 1 e 5 minutos.
+export const STAR_DELAY_MIN=60000,STAR_DELAY_MAX=300000;
 export async function starTargets(){
-    const {groups}=await readOperations();const list=[];
+    const {groups}=await readOperations();const list=[];const allowed=starGroups();
     for(const [jid,info]of Object.entries(groups||{})){
-        if(!info.enabled||!jid.endsWith('@g.us')||!(await groupAllows(jid,'quiz')))continue;
+        if(!allowed.includes(jid)||!info.enabled||!(await groupAllows(jid,'quiz')))continue;
         list.push({jid,label:String(info.name&&info.name!==jid?info.name:'Grupo '+jid.slice(-8,-5)).replace(/[\r\n]/g,' ').trim()});
     }
     return list.sort((a,b)=>a.label.localeCompare(b.label,'pt-BR'));
@@ -62,11 +65,9 @@ export async function openStarRound(group,now=Date.now()){
     });
 }
 
-async function dropStar(group,round,{send,poll,pause}){
+async function dropStar(group,round,{send,poll}){
     const instance=process.env.EVOLUTION_INSTANCE||'general';
     try{
-        await send(instance,group,'🌌 Algo está brilhando no céu do grupo...\n✨ ✨ ✨',[],{direct:true});
-        await pause(2000);
         await send(instance,group,starIntro(round),[],{direct:true});
         const sent=await poll(instance,group,quizPollName(round),quizPollOptions(round));
         if(sent?.key?.id&&await attachQuizPoll(group,round.id,sent.key.id,quizPollOptions(round)))return;
@@ -77,7 +78,16 @@ async function dropStar(group,round,{send,poll,pause}){
     try{await send(instance,group,starText(round));}catch{await recordEvent('error','Estrela da Sorte não pôde ser anunciada.');}
 }
 
-export async function runStarTimers({now=Date.now(),send=sendMessage,poll=sendPoll,pause=sleep,pick=randomInt}={}){
+// Fase 1: mensagem de suspense e sorteio do momento da queda (1 a 5 minutos depois).
+async function teaseStar(group,{send,pick,now}){
+    const dropAt=now+STAR_DELAY_MIN+pick(Math.floor((STAR_DELAY_MAX-STAR_DELAY_MIN)/1000)+1)*1000;
+    const marked=await store.update(s=>{const p=groupState(s,group).pendingStar;if(!p||p.teasedAt)return false;p.teasedAt=now;p.dropAt=dropAt;return true;});
+    if(!marked)return;
+    try{await send(process.env.EVOLUTION_INSTANCE||'general',group,'🌌 Algo está brilhando no céu do grupo...\n✨ ✨ ✨\nFiquem de olho: uma Estrela da Sorte vai cair a qualquer momento! 🌠',[],{direct:true});}
+    catch(error){console.error('Falha ao enviar o aviso da Estrela da Sorte:',error.response?.data||error.message);}
+}
+
+export async function runStarTimers({now=Date.now(),send=sendMessage,poll=sendPoll,pick=randomInt}={}){
     // 1) Quedas aleatórias do dia.
     const day=brazilDay(now);
     const due=await store.update(s=>{
@@ -93,11 +103,16 @@ export async function runStarTimers({now=Date.now(),send=sendMessage,poll=sendPo
         const target=active[pick(active.length)];await queueStar(target.jid,'aleatória',now);
         await recordEvent('info',`Estrela da Sorte aleatória sorteada para ${target.label}.`);
     }
-    // 2) Estrelas a caminho caem quando o grupo está livre.
+    // 2) Estrela a caminho: avisa primeiro; a pergunta cai depois de 1 a 5 minutos,
+    //    quando não houver outra rodada aberta no grupo.
     for(const [group,g]of Object.entries((await store.read()).groups)){
-        if(!g.pendingStar||g.round?.status==='open'||!(await groupAllows(group,'quiz')))continue;
+        if(!g.pendingStar)continue;
+        if(!starGroups().includes(group)){await store.update(st=>{delete groupState(st,group).pendingStar;});continue;}
+        if(!(await groupAllows(group,'quiz')))continue;
+        if(!g.pendingStar.teasedAt){await teaseStar(group,{send,pick,now});continue;}
+        if(g.pendingStar.dropAt>now||g.round?.status==='open')continue;
         const round=await openStarRound(group,now);
-        if(round)await dropStar(group,round,{send,poll,pause});
+        if(round)await dropStar(group,round,{send,poll});
     }
 }
 

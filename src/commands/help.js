@@ -103,7 +103,7 @@ const helpCommand = async (message, instance) => {
 • !pausar - Pausa somente este grupo
 • !continuar / !retomar - Retoma mesmo se o grupo estiver pausado
 • !bot status - Consulta o estado do grupo
-• !star - Faz cair uma Estrela da Sorte em um grupo (escolhe por enquete)
+• !star - Lança uma Estrela da Sorte no É o kikas
 • !ban @pessoa perm motivo - Bloqueia o contato em todos os grupos
 • !ban @pessoa 24 motivo - Bloqueia por horas
 • !unban @pessoa (ou !desbanir) - Libera o contato
