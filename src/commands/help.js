@@ -21,7 +21,7 @@ const helpCommand = async (message, instance) => {
 
 📚 *Estudo e competição*
 • !quiz temas - Temas e instruções
-• !quiz tema calculo / lol / valorant / geral / direito / farmacia - Escolhe o assunto
+• !quiz tema calculo / lol / valorant / geral / direito / farmacia / pop / futebol - Escolhe o assunto
 • !quiz dificuldade facil / medio / dificil - +4 / +6 / +8 (erro −5 / −4 / −3)
 • !quiz aleatorio - Volta a misturar temas e níveis
 • !revisao / !revisao A - Treina suas questões erradas

@@ -256,7 +256,7 @@ Uma pergunta difícil que vale pontos em dobro (+16) para o primeiro acerto, com
 
 ### Novas perguntas e notas da atualização (30/11/2026)
 
-O banco passou de 228 para 420 perguntas: +100 de conhecimentos gerais, +20 de Valorant, +12 de League of Legends, +30 de Direito e Constituição (CF/88) e +30 de Farmácia, todas com explicação (`src/content/quizQuestionsV6.js`). Os temas novos são `!quiz tema direito` (ou `constituicao`) e `!quiz tema farmacia`. `!update` (ou `!novidades`) mostra as notas da atualização, mantidas em `src/commands/update.js`. `!perfil` mostra só o perfil do quiz; `!me` e `!profile` continuam com o perfil completo.
+Depois, mais 200: 50 de Mundo Pop (divas e cultura pop, `!quiz tema pop` ou `divas`) e 150 de Futebol (`!quiz tema futebol`), em `src/content/quizQuestionsV7.js`, totalizando 620. As de futebol evitam fatos que podem ter mudado com a Copa de 2026, como recordes e "maior campeão". Antes, o banco tinha passado de 228 para 420 perguntas: +100 de conhecimentos gerais, +20 de Valorant, +12 de League of Legends, +30 de Direito e Constituição (CF/88) e +30 de Farmácia, todas com explicação (`src/content/quizQuestionsV6.js`). Os temas novos são `!quiz tema direito` (ou `constituicao`) e `!quiz tema farmacia`. `!update` (ou `!novidades`) mostra as notas da atualização, mantidas em `src/commands/update.js`. `!perfil` mostra só o perfil do quiz; `!me` e `!profile` continuam com o perfil completo.
 
 ### Elo do quiz (30/11/2026)
 

@@ -25,9 +25,10 @@ export const updateNotes = `📢 *Notas da atualização • 30/11/2026*
 • !quiz ranking mostra o elo de cada um.
 • !quiz elos mostra a tabela completa.
 
-📚 *Novas perguntas (+192)*
+📚 *Novas perguntas (+392, agora são 620)*
 • 100 de conhecimentos gerais, 20 de Valorant, 12 de LoL, 30 de Direito e Constituição e 30 de Farmácia.
-• Novos temas: !quiz tema direito e !quiz tema farmacia.
+• 50 de Mundo Pop (divas e cultura pop) e 150 de Futebol.
+• Novos temas: !quiz tema direito, farmacia, pop e futebol.
 
 🌠 *Estrela da Sorte*
 • Cai 2 vezes por dia aqui no grupo, em horário sorteado: uma entre 10h e 16h e outra entre 16h e 22h.

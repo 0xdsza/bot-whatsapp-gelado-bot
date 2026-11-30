@@ -1,5 +1,6 @@
 // Explicações autorais para os gabaritos do quiz.
 import {v6Explanations} from './quizQuestionsV6.js';
+import {v7Explanations} from './quizQuestionsV7.js';
 export const quizExplanations = {
   "v2-math-1": "O logaritmo na base 2 pergunta qual expoente produz x: x = 2⁷ = 128.",
   "v2-math-2": "Os algarismos finais das potências de 7 repetem 7, 9, 3, 1. Como 20 é múltiplo de 4, o resto é 1.",
@@ -230,4 +231,4 @@ export const quizExplanations = {
   "v5-extra-09": "0,25 equivale a 25/100, que se simplifica para 1/4.",
   "v5-extra-10": "Os fatores se multiplicam: 1,1×1,1 = 1,21. O aumento total é 21%, não 20%."
 };
-Object.assign(quizExplanations,v6Explanations);
+Object.assign(quizExplanations,v6Explanations,v7Explanations);
