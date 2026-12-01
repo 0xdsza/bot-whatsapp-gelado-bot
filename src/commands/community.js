@@ -1,3 +1,4 @@
+import {setTimeout as delay} from 'node:timers/promises';
 import {quizThemes} from '../services/learningService.js';
 import {ELO_TIERS,BASE_DAILY_QUIZZES,eloDivisions,quizPoints,quizPenalty} from '../services/quizScoring.js';
 import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
@@ -94,6 +95,7 @@ async function sendQuizPoll(message,instance,round){
     try{await sendMessage(instance,group,formatPollIntro(round),[],{direct:true});}
     catch(error){console.error('Falha ao enviar introdução do quiz:',error.response?.data||error.message);return false;}
     try{
+        await delay(3000);
         const sent=await sendPoll(instance,group,quizPollName(round),options);const id=sent?.key?.id;
         if(id&&await attachQuizPoll(group,round.id,id,options))return true;
     }catch(error){

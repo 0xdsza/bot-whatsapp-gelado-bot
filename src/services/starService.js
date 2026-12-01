@@ -1,6 +1,7 @@
 // Estrela da Sorte: um quiz difícil que vale pontos em dobro, sem gastar o limite diário.
 // Cai 2x por dia em um grupo ativo sorteado, ou quando o dono usa !star.
 import {randomInt} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
 import {communityStore as store,groupState} from './communityStore.js';
 import {selectLearningQuestion,buildQuestion,brazilDay,explanationText} from './learningService.js';
 import {quizPoints,quizPenalty} from './quizScoring.js';
@@ -69,6 +70,7 @@ async function dropStar(group,round,{send,poll}){
     const instance=process.env.EVOLUTION_INSTANCE||'general';
     try{
         await send(instance,group,starIntro(round),[],{direct:true});
+        await delay(3000);
         const sent=await poll(instance,group,quizPollName(round),quizPollOptions(round));
         if(sent?.key?.id&&await attachQuizPoll(group,round.id,sent.key.id,quizPollOptions(round)))return;
     }catch(error){
