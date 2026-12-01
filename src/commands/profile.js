@@ -12,12 +12,12 @@ const profileCommand = async (message, instance, args = [], commandName) => {
         const profile = quizOnly ? null : await getUserProfile(userNumber, message.pushName, message.key.remoteJid);
         const learning=await learningProfile(message);
         const stats=learning.stats;
-        const elo=learning.elo;const left=Math.max(0,elo.dailyLimit-learning.quizzesToday);
+        const elo=learning.elo;const left=Math.max(0,elo.dailyLimit-learning.quizzesToday)+learning.quizExtras;
         const name=String(message.pushName||'Participante').replace(/[\r\n*_~`]/g,'').slice(0,60);
         const details=[quizOnly?`🧠 *Perfil do quiz • ${name}*`:`🏆 *Quiz neste grupo*`,
             `🎖️ Elo: *${elo.label}* • ${elo.points} pts • Posição: ${learning.position?learning.position+'º':'—'}`,
             elo.next?`📈 Faltam ${elo.toNext} pts para ${elo.next} (divisão: ${elo.min}–${elo.max})`:'👑 Elo máximo alcançado',
-            `🎯 Quizzes hoje: ${learning.quizzesToday}/${elo.dailyLimit} • restam ${left} (renova à meia-noite)`,
+            `🎯 Quizzes hoje: ${learning.quizzesToday}/${elo.dailyLimit} • restam ${left}${learning.quizExtras?` (${learning.quizExtras} extras)`:""} (renova à meia-noite)`,
             `✅ ${learning.score.wins} acertos premiados • ⭐ ${stats?.stars||0} Estrela(s) da Sorte`,
             stats?`📊 Respostas: ${stats.attempts} • ✔️ ${stats.correct} certas • ✖️ ${stats.attempts-stats.correct} erradas • Precisão ${stats.attempts?Math.round(stats.correct/stats.attempts*100):0}%`:'Precisão e temas começarão a ser registrados nas próximas respostas.',
             ...(Object.keys(stats?.byTheme||{}).length?['','📚 *Por tema*']:[]),

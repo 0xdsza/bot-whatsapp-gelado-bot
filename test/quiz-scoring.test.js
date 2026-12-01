@@ -103,3 +103,26 @@ test('atualização de pop e futebol adiciona 200 perguntas com explicação e t
     for(const [theme,category]of [['pop','Mundo Pop'],['divas','Mundo Pop'],['futebol','Futebol']])assert.equal(learning.quizFilter({theme}).category,category);
     assert.equal(learning.quizFilter({theme:'futebol',difficulty:'dificil'}).difficulty,'Difícil');
 });
+test('extras do quiz são aditivos, só gastam após o limite e expiram em Brasília',async()=>{
+    const group='quiz-extras@g.us',now=Date.parse('2026-12-01T13:00:00Z'),actors=['111@s.whatsapp.net','900111@lid'];
+    await communityStore.update(s=>{const g=groupState(s,group);g.quizDaily={date:learning.brazilDay(now),counts:{[actors[0]]:5,[actors[1]]:5}};});
+    assert.equal(await community.grantQuizUses(group,actors,2,now),2);
+    assert.equal(await community.grantQuizUses(group,[actors[1],actors[0]],1,now),3);
+    let profile=await learning.learningProfile(m(group),now);assert.equal(profile.quizzesToday,5);assert.equal(profile.quizExtras,3);
+    await community.startQuiz(m(group),now);assert.equal((await learning.learningProfile(m(group),now)).quizExtras,2);
+    await community.startQuiz(m(group),now+1);assert.equal((await learning.learningProfile(m(group),now)).quizExtras,2,'rodada já aberta não gasta extra');
+    await community.stopQuiz(group);
+    const lid={...m(group),key:{...m(group).key,participant:actors[1]}};
+    await community.startQuiz(lid,now+2);await community.stopQuiz(group);
+    await community.startQuiz(m(group),now+3);await community.stopQuiz(group);
+    await assert.rejects(community.startQuiz(m(group),now+4),/quizzes hoje/);
+    await community.grantQuizUses(group,actors,2,now);
+    await community.startQuiz({...m(group),key:{...m(group).key,participant:'999@s.whatsapp.net'}},now+5);await community.stopQuiz(group);
+    assert.equal((await learning.learningProfile(m(group),now)).quizExtras,2,'não transfere para outra pessoa');
+    const fresh='extra-before-limit@g.us';await community.grantQuizUses(fresh,actors,2,now);await community.startQuiz(m(fresh),now);await community.stopQuiz(fresh);
+    assert.equal((await learning.learningProfile(m(fresh),now)).quizExtras,2,'usa primeiro a cota normal');
+    for(const invalid of [0,-1,1.5,101,NaN])await assert.rejects(community.grantQuizUses(group,actors,invalid,now),/1 a 100/);
+    assert.equal((await learning.learningProfile(m(group),now)).quizExtras,2,'entrada inválida não altera o saldo');
+    const tomorrow=Date.parse('2026-12-02T03:01:00Z');assert.equal((await learning.learningProfile(m(group),tomorrow)).quizExtras,0);
+    await community.startQuiz(m(group),tomorrow);assert.equal((await learning.learningProfile(m(group),tomorrow)).quizzesToday,1);
+});

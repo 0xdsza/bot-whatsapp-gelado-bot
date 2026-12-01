@@ -5,7 +5,7 @@ import { jsonStore, serialWork } from './storage.js';
 import { actorId, groupAllows, recordEvent } from './operationsService.js';
 import { sendMessage } from './evolutionApi.js';
 import { quizQuestions } from '../content/quizQuestions.js';
-import {communityStore as store,groupState,InputError,displayName,messageActor} from './communityStore.js';
+import {communityStore as store,groupState,quizExtraKey,quizExtras,InputError,displayName,messageActor} from './communityStore.js';
 export {InputError,displayName,messageActor} from './communityStore.js';
 export function messageMentions(message){return [...new Set(message.contextInfo?.mentionedJid||message.message?.extendedTextMessage?.contextInfo?.mentionedJid||[])].filter(jid=>typeof jid==='string'&&/^[0-9:]+@(s\.whatsapp\.net|lid)$/.test(jid));}
 export function parsePoll(text){
@@ -67,15 +67,33 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false}
         const actor=messageActor(message),today=brazilDay(now);
         if(g.quizDaily?.date!==today)g.quizDaily={date:today,counts:{}};
         const elo=eloFor(g.scores[actor]?.points),used=g.quizDaily.counts[actor]||0;
-        if(!unlimited&&used>=elo.dailyLimit)throw new InputError(`🚫 Você já abriu ${used} de ${elo.dailyLimit} quizzes hoje (${elo.label}).\nO limite renova à meia-noite. Cada elo acima dá +1 quiz por dia.`);
+        if(!unlimited&&used>=elo.dailyLimit&&!quizExtras(g.quizDaily,actor))throw new InputError(`🚫 Você já abriu ${used} de ${elo.dailyLimit} quizzes hoje (${elo.label}).\nO limite renova à meia-noite. Cada elo acima dá +1 quiz por dia.`);
         const previous=g.quizFilter||{};
         const filter=options?quizFilter({theme:options.theme===undefined?previous.category:options.theme||undefined,difficulty:options.difficulty===undefined?previous.difficulty:options.difficulty||undefined}):previous;
         const question=selectLearningQuestion(g.recent,g.round?.category,filter);
         if(g.recent.includes(question.id))g.recent=g.recent.filter(id=>!quizQuestions.some(q=>q.id===id&&(!filter.category||q.category===filter.category)&&(!filter.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty))));
         g.quizFilter=filter;
+        if(!unlimited&&used>=elo.dailyLimit)g.quizDaily.extras[quizExtraKey(g.quizDaily,actor)]--;
         g.round={...buildQuestion(question,now),createdBy:actor};g.quizDaily.counts[actor]=used+1;
         g.recent=[...g.recent,question.id].slice(-quizQuestions.length);
         return {round:g.round,existing:false};
+    });
+}
+export async function grantQuizUses(group,actors,amount,now=Date.now()){
+    if(!Number.isSafeInteger(amount)||amount<1||amount>100)throw new InputError('Informe de 1 a 100 usos. Exemplo: !quiz dar @pessoa 5');
+    if(!actors.length||actors.some(actor=>!/^\d+@(s\.whatsapp\.net|lid)$/.test(actor)))throw new InputError('Mencione uma pessoa válida.');
+    return store.update(s=>{
+        const g=groupState(s,group),today=brazilDay(now);
+        if(g.quizDaily?.date!==today)g.quizDaily={date:today,counts:{}};
+        const daily=g.quizDaily;daily.extras ||= {};daily.extraAliases ||= {};
+        const key=quizExtraKey(daily,actors[0]);
+        // Telefone e LID apontam para o mesmo saldo, sem duplicar os usos extras.
+        const keys=[...new Set(actors.map(actor=>quizExtraKey(daily,actor)))];
+        const total=keys.reduce((sum,k)=>sum+(daily.extras[k]||0),0)+amount;
+        if(total>1000)throw new InputError('O saldo de extras não pode passar de 1000 usos por pessoa.');
+        for(const k of keys){delete daily.extras[k];for(const alias of Object.keys(daily.extraAliases))if(daily.extraAliases[alias]===k)daily.extraAliases[alias]=key;}
+        daily.extras[key]=total;for(const actor of actors)daily.extraAliases[actor]=key;
+        return total;
     });
 }
 export const quizPollOptions=round=>round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`.slice(0,100));

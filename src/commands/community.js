@@ -1,3 +1,4 @@
+import {prepareMessageIdentity,resolveGroupIdentity} from '../services/messageIdentityService.js';
 import {setTimeout as delay} from 'node:timers/promises';
 import {quizThemes} from '../services/learningService.js';
 import {ELO_TIERS,BASE_DAILY_QUIZZES,eloDivisions,quizPoints,quizPenalty} from '../services/quizScoring.js';
@@ -5,7 +6,7 @@ import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
 import { recordEvent } from '../services/operationsService.js';
 import { isOwner,isGroupAdmin } from '../services/permissions.js';
 import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
-import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT,QUIZ_MENU_RANKING } from '../services/communityService.js';
+import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,grantQuizUses,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT,QUIZ_MENU_RANKING } from '../services/communityService.js';
 const reply=(message,instance,text)=>sendReply(instance,message.key.remoteJid,text,message.key.id);
 const safe=handler=>async(message,instance,args)=>{try{await handler(message,instance,args);}catch(error){if(error instanceof InputError)await reply(message,instance,error.message);else throw error;}};
 const fullText=message=>message.message?.conversation||message.message?.extendedTextMessage?.text||message.message?.imageMessage?.caption||message.message?.videoMessage?.caption||'';
@@ -49,6 +50,18 @@ export const sorteioCommand=safe(async(message,instance)=>{
 });
 export const quizCommand=safe(async(message,instance,args)=>{
     const action=args[0]?.toLowerCase();
+    if(action==='dar'){
+        if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
+        if(!isOwner(message))throw new InputError('🔒 Apenas o superadmin do bot pode dar usos extras de quiz.');
+        const mentions=messageMentions(message);
+        if(mentions.length!==1||args.length!==3||!/^\d+$/.test(args[2]||'')||Number(args[2])<1||Number(args[2])>100)throw new InputError('Use !quiz dar @pessoa 5. Mencione uma pessoa e informe de 1 a 100 usos extras.');
+        let target;
+        try{target=await resolveGroupIdentity(message.key.remoteJid,mentions[0],instance,{refresh:true});}
+        catch{throw new InputError('Não consegui conferir o contato. Tente novamente.');}
+        const actors=[`${target.phone}@s.whatsapp.net`,...target.aliases.filter(id=>id!==target.phone).map(id=>`${id}@lid`)];
+        const remaining=await grantQuizUses(message.key.remoteJid,actors,Number(args[2]));
+        await sendMessage(instance,message.key.remoteJid,`✅ @${target.phone} recebeu ${Number(args[2])} usos extras de !quiz.\nSaldo extra: ${remaining}. Válido neste grupo até meia-noite de Brasília.`,[`${target.phone}@s.whatsapp.net`]);return;
+    }
     if(action==='ranking'){
         const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${i+1}. ${s.name} — ${s.elo} • ${s.points} pts (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
     }
@@ -83,7 +96,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
         if(!args[1])throw new InputError('Use !quiz dificuldade facil, medio, dificil ou todos.');
         options={difficulty:args[1]==='todos'?null:args[1]};
     }else if(action==='aleatorio')options={theme:null,difficulty:null};
-    else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz elos, !quiz ranking ou !quiz parar.');
+    else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz elos, !quiz ranking, !quiz dar @pessoa 5 ou !quiz parar.');
     const result=await startQuiz(message,Date.now(),options,{unlimited:isOwner(message)});
     if(!result.existing&&await sendQuizPoll(message,instance,result.round))return;
     await reply(message,instance,(result.existing?'Já existe uma pergunta aberta. Conclua esta rodada antes de mudar o filtro.\n\n':'')+formatQuestion(result.round));

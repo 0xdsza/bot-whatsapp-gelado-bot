@@ -100,6 +100,7 @@ const helpCommand = async (message, instance) => {
 • !ajuda - Mostra esta mensagem
 
 🔒 *Superadmin do bot*
+• !quiz dar @pessoa 5 - Dá usos extras até meia-noite neste grupo
 • !pausar - Pausa somente este grupo
 • !continuar / !retomar - Retoma mesmo se o grupo estiver pausado
 • !bot status - Consulta o estado do grupo

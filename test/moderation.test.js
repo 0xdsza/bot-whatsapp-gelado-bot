@@ -70,3 +70,18 @@ test('comandos administrativos em legenda usam o comando real, inclusive desbani
     await runCaption('!ban @pessoa perm teste',['222@s.whatsapp.net']);assert.ok(await cards.checkBan('222'));
     await runCaption('!desbanir @pessoa',['900002@lid']);assert.equal(await cards.checkBan('222'),null);
 });
+test('somente superadmin concede usos extras, resolvendo telefone e LID',async()=>{
+    const group='grant-quiz@g.us';const {communityStore}=await import('../src/services/communityStore.js');
+    await dispatch(message('!quiz dar @pessoa 3','222',group,['900003@lid']),'quiz dar @pessoa 3','general');
+    assert.match(sent.at(-1).text,/Apenas o superadmin/);assert.equal((await communityStore.read()).groups[group]?.quizDaily,undefined);
+    await dispatch(message('!quiz dar @pessoa 3','900001@lid',group,['900003@lid']),'quiz dar @pessoa 3','general');
+    assert.match(sent.at(-1).text,/recebeu 3 usos extras/);
+    const daily=(await communityStore.read()).groups[group].quizDaily;
+    assert.equal(daily.extras['333@s.whatsapp.net'],3);assert.equal(daily.extraAliases['900003@lid'],'333@s.whatsapp.net');
+    await dispatch(message('!perfil','900003@lid',group),'perfil','general');assert.match(sent.at(-1).text,/restam 8 \(3 extras\)/);
+    for(const input of ['quiz dar @pessoa 0','quiz dar @pessoa 101','quiz dar @pessoa 1.5','quiz dar @pessoa']){
+        await dispatch(message('!'+input,owner,group,['900003@lid']),input,'general');assert.match(sent.at(-1).text,/1 a 100/);
+    }
+    assert.deepEqual((await communityStore.read()).groups[group].quizDaily,daily);
+    await dispatch(message('!quiz dar @pessoa 2',owner,group,[]),'quiz dar @pessoa 2','general');assert.match(sent.at(-1).text,/Mencione uma pessoa/);
+});

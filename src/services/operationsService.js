@@ -75,7 +75,7 @@ export function shouldWarnRate(group, now = Date.now()) {
 
 export function commandRateKey(command,args=[]) {
     const action=(args[0]||'').toLowerCase();
-    if(command==='quiz')return /^[abcd]$/.test(action)?'quiz:resposta':['ranking','parar','temas','tema','dificuldade','aleatorio'].includes(action)?`quiz:${action}`:'quiz';
+    if(command==='quiz')return /^[abcd]$/.test(action)?'quiz:resposta':['dar','ranking','parar','temas','tema','dificuldade','aleatorio'].includes(action)?`quiz:${action}`:'quiz';
     if(['desafio','revisao'].includes(command))return /^[abcd]$/.test(action)?`${command}:resposta`:['aceitar','cancelar'].includes(action)?`${command}:${action}`:command;
     if(command==='trocar'&&['aceitar','cancelar'].includes(action))return `trocar:${action}`;
     if(command==='lembrete'&&['listar','cancelar'].includes(action))return `lembrete:${action}`;
