@@ -79,10 +79,8 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false}
     });
 }
 export const quizPollOptions=round=>round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`.slice(0,100));
-export const quizPollName=round=>`🧠 ${round.text}`.slice(0,255);
-export function formatPollIntro(round,now=Date.now()){
-    return `🧠 *Quiz do grupo*${round.category?` • ${round.category} • ${quizDifficulty(round.difficulty)}`:''}\n\nVote na enquete abaixo ou responda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa: vale o primeiro voto, trocar depois não conta.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos • Erro: −${quizPenalty(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
-}
+export const quizPollName=()=> '🗳️ Escolha sua resposta';
+export const formatPollIntro=round=>`🧠 ${round.text}`;
 // Liga a enquete enviada à rodada; só vale se a mesma rodada ainda estiver aberta.
 export async function attachQuizPoll(group,roundId,pollId,options){
     return store.update(s=>{const r=groupState(s,group).round;if(!r||r.id!==roundId||r.status!=='open')return false;r.poll={id:pollId,options};return true;});

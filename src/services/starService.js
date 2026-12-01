@@ -4,7 +4,7 @@ import {randomInt} from 'node:crypto';
 import {setTimeout as delay} from 'node:timers/promises';
 import {communityStore as store,groupState} from './communityStore.js';
 import {selectLearningQuestion,buildQuestion,brazilDay,explanationText} from './learningService.js';
-import {quizPoints,quizPenalty} from './quizScoring.js';
+import {quizPoints} from './quizScoring.js';
 import {quizPollName,quizPollOptions,attachQuizPoll} from './communityService.js';
 import {sendMessage,sendPoll} from './evolutionApi.js';
 import {readOperations,groupAllows,recordEvent} from './operationsService.js';
@@ -49,8 +49,8 @@ export async function queueStar(group,by,now=Date.now()){
 export async function saveStarPicker(picker){return store.update(s=>{s.starPicker=picker;return picker;});}
 export async function starPicker(now=Date.now()){const picker=(await store.read()).starPicker;return picker&&picker.createdAt+PICKER_TTL>now?picker:null;}
 
-export const starIntro=round=>`🌠 *ESTRELA DA SORTE!* ⭐\n\nUma pergunta *muito difícil* caiu do céu${round.category?` • ${round.category}`:''}.\n💫 Pontos em *dobro*: +${quizPoints(round.difficulty)*STAR_MULTIPLIER} para o primeiro acerto • Erro: −${quizPenalty(round.difficulty)}.\n⏳ ${Math.round(STAR_DURATION/1000)} segundos • Vale o primeiro voto.\n🎁 Não gasta o limite diário de quizzes.\n\nVote na enquete abaixo ou responda com *!quiz A*, B, C ou D.`;
-const starText=round=>`${starIntro(round)}\n\n${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}`;
+export const starIntro=round=>`🌠 *ESTRELA DA SORTE!* ⭐\n\n${round.text}\n\n💫 Primeiro acerto: +${quizPoints(round.difficulty)*STAR_MULTIPLIER} pontos (dobro!)`;
+const starText=round=>`${starIntro(round)}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.`;
 export const starExpiredText=round=>`💨 *A Estrela da Sorte se apagou...*\nNinguém acertou a tempo.\nResposta: ${'ABCD'[round.answer]}) ${round.options[round.answer]}\n💡 ${explanationText(round)}`;
 
 // Abre a rodada da estrela, se não houver outra pergunta aberta no grupo.

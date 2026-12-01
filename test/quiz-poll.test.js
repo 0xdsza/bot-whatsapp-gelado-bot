@@ -4,8 +4,8 @@ import fs from 'node:fs/promises';import os from 'node:os';import path from 'nod
 process.env.BOT_DATA_DIR=await fs.mkdtemp(path.join(os.tmpdir(),'bot-quiz-poll-'));process.env.BOT_NO_LISTEN='true';process.env.BOT_OWNER_IDS='';
 const owner='5522991013760',sent=[],polls=[],order=[];let pollFails=false,directFails=false;
 const reply=async(instance,group,text)=>{sent.push({group,text});order.push('text');return {key:{id:crypto.randomUUID()}};};
-const sendMessage=async(instance,group,text,mentions,options)=>{if(options?.direct&&directFails)throw Error('api offline');sent.push({group,text,direct:!!options?.direct});order.push(options?.direct?'direct':'text');return {key:{id:crypto.randomUUID()}};};
-const sendPoll=async(instance,group,name,values)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,id});order.push('poll');return {key:{id}};};
+const sendMessage=async(instance,group,text,mentions,options)=>{if(options?.direct&&directFails)throw Error('api offline');sent.push({group,text,direct:!!options?.direct,at:performance.now()});order.push(options?.direct?'direct':'text');return {key:{id:crypto.randomUUID()}};};
+const sendPoll=async(instance,group,name,values)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,id,at:performance.now()});order.push('poll');return {key:{id}};};
 mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
 const {processMessage}=await import('../src/index.js');
 const {communityStore}=await import('../src/services/communityStore.js');
@@ -20,9 +20,11 @@ test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{rec
 test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async()=>{
     const group='poll@g.us';await run('!quiz','111',group);
     const poll=polls.at(-1);const r=await round(group);
-    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.ok(poll.name.includes(r.text));
+    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.equal(poll.name,'🗳️ Escolha sua resposta');
+    assert.equal(sent.at(-1).text,`🧠 ${r.text}`);
+    assert.ok(poll.at-sent.at(-1).at>=2990,'enquete espera 3 segundos após a pergunta');
     assert.deepEqual(r.poll,{id:poll.id,options:poll.values});
-    assert.deepEqual(order.slice(-2),['direct','poll'],'texto direto chega antes da enquete');assert.match(sent.at(-1).text,/Vote na enquete abaixo/);
+    assert.deepEqual(order.slice(-2),['direct','poll'],'texto direto chega antes da enquete');assert.doesNotMatch(sent.at(-1).text,/Quiz do grupo|ranking|Uma tentativa/);
     const wrong=poll.values.find((_,i)=>i!==r.answer),right=poll.values[r.answer];
     let count=sent.length;
     await vote('111',group,poll.id,[wrong]);assert.equal(sent.length,count,'erro não gera mensagem');
@@ -52,7 +54,7 @@ test('voto de banido é bloqueado e !unban libera',async()=>{
 });
 test('falha ao enviar enquete manda a pergunta completa depois da introdução',async()=>{
     pollFails=true;const group='poll-fallback@g.us';await run('!quiz','111',group);pollFails=false;
-    assert.match(sent.at(-2).text,/Vote na enquete abaixo/);assert.match(sent.at(-1).text,/Não consegui abrir a enquete/);
+    assert.equal(sent.at(-2).text,`🧠 ${(await round(group)).text}`);assert.match(sent.at(-1).text,/Não consegui abrir a enquete/);
     assert.match(sent.at(-1).text,/Responda com \*!quiz A\*/);assert.match(sent.at(-1).text,/A\) /);assert.equal((await round(group)).poll,undefined);
 });
 test('falha no texto direto não abre enquete e usa a pergunta em texto',async()=>{

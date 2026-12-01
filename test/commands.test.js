@@ -110,8 +110,9 @@ test('novos comandos despacham enquete, lembrete, cadastro e sorteio',async()=>{
 test('quem inicia quiz pode responder imediatamente sem esbarrar no intervalo',async()=>{
     const {processMessage}=await import('../src/index.js');const group='quiz-fast-answer@g.us';
     const make=text=>({key:{id:crypto.randomUUID(),remoteJid:group,fromMe:true,participant:'111@s.whatsapp.net'},message:{conversation:text}});
-    await processMessage(make('!quiz'),'general');assert.match(messages.at(-2).text,/Quiz do grupo/);
+    await processMessage(make('!quiz'),'general');
     const data=JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8'));
+    assert.equal(messages.at(-2).text,`🧠 ${data.groups[group].round.text}`);
     await processMessage(make('!quiz '+'ABCD'[data.groups[group].round.answer]),'general');assert.match(messages.at(-2).text,/acertou/);
     await processMessage(make('!quiz ranking'),'general');assert.match(messages.at(-1).text,new RegExp(quizPoints(data.groups[group].round.difficulty)+" pts"));
 });
@@ -119,8 +120,9 @@ test('comandos de estudo, temporada, perfil e álbum são acessíveis pelo dispa
     const group='learning-commands@g.us';await ops.rememberGroup(group);await ops.updateGroup(group,{enabled:true,disabledCommands:[]});
     const run=async(text,user='111',mentions=[])=>{const m={key:{remoteJid:group,id:crypto.randomUUID(),participant:user+'@s.whatsapp.net'},message:{conversation:'!'+text},contextInfo:{mentionedJid:mentions}};await command(m,text,'general');const result=messages.at(-1).text;assert.doesNotMatch(result,/Ocorreu um erro|Erro ao/);return result;};
     assert.match(await run('quiz temas'),/calculo/);
-    await run('quiz tema calculo intermediario');assert.match(messages.at(-2).text,/Introdução ao cálculo/);
+    await run('quiz tema calculo intermediario');
     let g=JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8')).groups[group];
+    assert.equal(g.round.category,'Introdução ao cálculo');assert.equal(messages.at(-2).text,`🧠 ${g.round.text}`);
     await run('quiz '+'ABCD'[(g.round.answer+1)%4]);
     assert.match(await run('revisao'),/Revisão individual/);
     g=JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8')).groups[group];

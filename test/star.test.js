@@ -42,6 +42,7 @@ test('!star pergunta o grupo por enquete, só o dono escolhe e a estrela cai com
     const now=start+star.STAR_DELAY_MIN;await tick(now);
     const round=(await state(main)).round;assert.equal(round.star,true);assert.equal(round.difficulty,'Difícil');assert.equal(round.expiresAt-now,90000);
     assert.deepEqual(order.slice(-3),['direct','direct','poll'],'suspense, anúncio e enquete, nessa ordem');assert.match(sent.at(-1).text,/ESTRELA DA SORTE/);assert.match(sent.at(-1).text,new RegExp('\\+'+quizPoints('Difícil')*2));
+    assert.ok(sent.at(-1).text.includes(round.text),'pergunta é enviada antes da enquete');
     assert.equal((await state(main)).pendingStar,undefined);
     const right=polls.at(-1).values[round.answer];await vote('444',main,polls.at(-1).id,[right]);
     const winner=sent.filter(m=>m.group===main).at(-1).text;assert.match(winner,/capturou a Estrela da Sorte/);assert.match(winner,/\+16 pontos \(dobro!\)/);assert.match(winner,/Estrelas capturadas: 1/);
