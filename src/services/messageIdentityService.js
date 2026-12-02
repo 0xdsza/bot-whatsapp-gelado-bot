@@ -30,7 +30,7 @@ export async function resolveGroupIdentity(group,jid,instance,{refresh=false}={}
     const phones=[...new Set(aliases.filter(v=>v.endsWith('@s.whatsapp.net')).map(number))];
     if(phones.length>1)throw new Error('Identidade ambígua.');
     if(!phones.length)throw new Error('Não consegui identificar o telefone deste contato.');
-    return {jid:normalized,phone:phones[0],aliases:[...new Set(aliases.map(number))],enriched:true,matched:matches.length===1};
+    return {jid:normalized,phone:phones[0],jids:[...new Set(aliases)],aliases:[...new Set(aliases.map(number))],enriched:true,matched:matches.length===1};
 }
 export async function prepareMessageIdentity(message,instance,{enrich=false}={}){
     let identity=messageIdentity(message);

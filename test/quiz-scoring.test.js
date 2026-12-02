@@ -13,11 +13,11 @@ const m=group=>({key:{remoteJid:group,participant:'111@s.whatsapp.net'},pushName
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 test('100 perguntas novas cumprem as cotas e têm alternativas e explicações completas',()=>{
     const added=quizQuestions.filter(q=>q.id.startsWith('v5-'));
-    assert.equal(added.length,100);assert.equal(quizQuestions.length,620);
+    assert.equal(added.length,100);assert.equal(quizQuestions.length,1020);
     for(const [category,count]of [['Geografia',20],['League of Legends',15],['Valorant',15],['Conhecimentos gerais',40]])assert.equal(added.filter(q=>q.category===category).length,count);
     assert.ok(added.filter(q=>q.difficulty==='Médio').length>=60);
     for(const q of added){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(quizExplanations[q.id]?.length>20);}
-    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,620);
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,1020);
 });
 test('pontuação é 4/6/8, mantém o nome antigo de nível e filtros aceitam fácil e médio',()=>{
     assert.equal(quizPoints('Fácil'),4);assert.equal(quizPoints('medio'),6);assert.equal(quizPoints('Intermediário'),6);assert.equal(quizPoints('Difícil'),8);
@@ -105,7 +105,7 @@ test('atualização de pop e futebol adiciona 200 perguntas com explicação e t
 });
 test('extras do quiz são aditivos, só gastam após o limite e expiram em Brasília',async()=>{
     const group='quiz-extras@g.us',now=Date.parse('2026-12-01T13:00:00Z'),actors=['111@s.whatsapp.net','900111@lid'];
-    await communityStore.update(s=>{const g=groupState(s,group);g.quizDaily={date:learning.brazilDay(now),counts:{[actors[0]]:5,[actors[1]]:5}};});
+    await communityStore.update(s=>{const g=groupState(s,group);g.quizDaily={date:learning.brazilDay(now),counts:{[actors[0]]:5}};});
     assert.equal(await community.grantQuizUses(group,actors,2,now),2);
     assert.equal(await community.grantQuizUses(group,[actors[1],actors[0]],1,now),3);
     let profile=await learning.learningProfile(m(group),now);assert.equal(profile.quizzesToday,5);assert.equal(profile.quizExtras,3);

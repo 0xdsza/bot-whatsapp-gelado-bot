@@ -284,3 +284,31 @@ O ban impede comandos, respostas de quiz/desafio, reações de votação e conti
 A pausa usa a mesma permissão persistente do painel; temporizadores e agendamentos continuam respeitando grupos pausados. As listas de comandos desabilitados de cada grupo não são substituídas ao pausar ou retomar. Não há reset de pontos ou saldos nesta atualização.
 
 O superadmin pode usar `!quiz dar @pessoa 5` para conceder de 1 a 100 usos extras por comando, acumulando até 1000 extras disponíveis por pessoa. O saldo vale no grupo atual até meia-noite de Brasília, persiste entre reinícios e aparece no `!perfil`. Os extras são consumidos depois do limite normal do elo; consultar ou responder uma rodada não consome usos.
+
+### Jogos valendo usos de quiz e 400 perguntas (02/12/2026)
+
+`!jogosquiz` mostra as regras e prêmios. Acrescente `quiz` e a quantidade (1–20, padrão 1) para apostar usos disponíveis no grupo. Sem `quiz`, os modos existentes continuam funcionando.
+
+| Jogo | Exemplo | Ganho/perda líquidos por uso apostado |
+| --- | --- | --- |
+| Dado, incluindo `!dice` | `!dado 4 quiz 1` | +5 no acerto (1/6), −1 no erro |
+| Cara ou coroa | `!caraoucoroa cara quiz 1` | +1 no acerto, −1 no erro |
+| Pedra, papel e tesoura contra o bot | `!ppt pedra quiz 1` | +1 vitória, −1 derrota, 0 empate |
+| Desafio numérico | `!adm 42 quiz 1` | Número de 1–100: +99 acerto, −1 erro; não concede cargo |
+| Slot | `!slot quiz 1` | +5 trio, +1 par, −1 símbolos diferentes |
+| Roleta/roulette, caixa, raspadinha | `!roleta quiz 1` | 45% −1, 25% 0, 25% +1, 5% +3 |
+| Tesouro e meteoro | `!tesouro quiz 1` | 45% −1, 25% 0, 25% +1, 5% +5 |
+
+Duelos transferem a quantidade apostada do perdedor ao vencedor, sem retirar nada enquanto o convite aguarda aceite:
+
+- `!duel @pessoa cara quiz 2` → `!duel aceitar quiz`.
+- `!dueldado @pessoa 4 quiz 2` → `!dueldado aceitar 2 quiz`; números diferentes; se não sair nenhum dos dois, não há transferência.
+- `!jokenpo @pessoa pedra quiz 2` → `!jokenpo aceitar quiz`. A mão de quem aceita é sorteada uniformemente: ver a escolha pública do desafiante não permite escolher uma resposta vencedora.
+- `!parimpar @pessoa par quiz 2` → `!parimpar aceitar impar quiz`.
+- `!NOME_DO_JOGO cancelar quiz`: um dos participantes cancela o convite. Um duelo de quiz por grupo; expira em cinco minutos ou na virada do dia.
+
+A cota normal do elo e os extras concedidos ou ganhos formam o saldo. Perdas gastam primeiro os extras e depois reduzem a cota normal disponível; ganhos viram extras. Apenas aberturas de perguntas aumentam “quizzes hoje”. Pontos, elo, temporadas, cartas, saldos de random/reações e duelos antigos são preservados. O `!perfil` mostra saldo e usos da cota gastos em jogos. Tanto ganhos quanto perdas ficam no grupo e reiniciam à meia-noite de Brasília.
+
+Telefone e LID verificados compartilham a carteira. O serviço salva resultados e saldos em uma única atualização atômica de `community.json`, verifica saldo antes de sortear e revalida ambos os participantes ao aceitar duelos. Mensagens repetidas não repetem a liquidação; apostas simultâneas não podem gastar o mesmo saldo. Banimentos e permissões de grupo continuam sendo verificados.
+
+`src/content/quizQuestionsV8.js` acrescenta exatamente 400 perguntas autorais com explicações: 20 em cada um dos 20 temas, totalizando 1.020. A atualização preserva o sorteio atual, os filtros e o histórico, sem resetar pontuação. Validação de conteúdo e cálculos em `test/quiz-v8.test.js`.

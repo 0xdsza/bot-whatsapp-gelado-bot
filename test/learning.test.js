@@ -20,7 +20,8 @@ test('todos os gabaritos têm explicações e filtros respeitam tema e dificulda
     for(const q of quizQuestions)assert.ok(quizExplanations[q.id]?.length>20,q.id);
     const filter=learning.quizFilter({theme:'cálculo',difficulty:'intermediário'});
     for(let i=0;i<30;i++){const q=learning.selectLearningQuestion([],undefined,filter);assert.equal(q.category,'Introdução ao cálculo');assert.equal(q.difficulty,'Médio');}
-    assert.throws(()=>learning.quizFilter({theme:'inexistente'}));assert.throws(()=>learning.quizFilter({theme:'astronomia',difficulty:'facil'}));
+    assert.throws(()=>learning.quizFilter({theme:'inexistente'}));assert.throws(()=>learning.quizFilter({theme:'astronomia',difficulty:'inexistente'}));
+    const astronomy=learning.quizFilter({theme:'astronomia',difficulty:'facil'});assert.equal(learning.selectLearningQuestion([],undefined,astronomy).difficulty,'Fácil');
     const now=Date.now();const first=await community.startQuiz(message(),now,{theme:'calculo',difficulty:'intermediario'});
     const unchanged=await community.startQuiz(message(),now+1,{theme:'programacao'});assert.equal(unchanged.round.id,first.round.id);
     const result=await community.answerQuiz(message(),'ABCD'[first.round.answer],now+1000);assert.ok(result.explanation.length>20);

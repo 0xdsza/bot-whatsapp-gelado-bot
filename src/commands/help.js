@@ -19,6 +19,12 @@ const helpCommand = async (message, instance) => {
 • !tabelabrasileirao - Tabela do Brasileirão
 • !tabelalibertadores - Grupos da Libertadores
 
+🎲 *Apostas de usos de quiz*
+• !jogosquiz - Regras, prêmios e exemplos de todos os jogos
+• !dado 4 quiz 1 - Aposta contra o bot
+• !jokenpo @pessoa pedra quiz 2 - Desafia valendo usos
+• !jokenpo aceitar quiz - Aceita; sua mão será sorteada
+
 📚 *Estudo e competição*
 • !quiz temas - Temas e instruções
 • !quiz tema calculo / lol / valorant / geral / direito / farmacia / pop / futebol - Escolhe o assunto

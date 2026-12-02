@@ -1,7 +1,7 @@
 import { sendReply } from '../services/evolutionApi.js';
 
 // Notas da atualização mais recente, exibidas por !update / !novidades.
-export const updateNotes = `📢 *Notas da atualização • 30/11/2026*
+export const updateNotes = `📢 *Notas da atualização • 02/12/2026*
 
 🎖️ *Elo do quiz*
 • Faixas: Ferro, Bronze, Prata, Ouro, Platina, Diamante, Ascendente, Imortal e Desafiante, cada uma com as divisões 3, 2 e 1.
@@ -16,7 +16,7 @@ export const updateNotes = `📢 *Notas da atualização • 30/11/2026*
 🎯 *Limite diário*
 • 5 quizzes por dia no Ferro, +1 por elo, até 13 no Desafiante.
 • Renova à meia-noite de Brasília.
-• Só conta quando uma pergunta nova é aberta, pelo !quiz ou pelo "▶️ Nova pergunta".
+• Abrir uma pergunta pelo !quiz ou por "▶️ Nova pergunta" consome um uso; apostas no modo quiz também podem gastar usos.
 • Quem passa do limite recebe um aviso com o elo e o limite. Responder não gasta nada.
 
 👤 *Perfil e ranking*
@@ -25,10 +25,17 @@ export const updateNotes = `📢 *Notas da atualização • 30/11/2026*
 • !quiz ranking mostra o elo de cada um.
 • !quiz elos mostra a tabela completa.
 
-📚 *Novas perguntas (+392, agora são 620)*
-• 100 de conhecimentos gerais, 20 de Valorant, 12 de LoL, 30 de Direito e Constituição e 30 de Farmácia.
-• 50 de Mundo Pop (divas e cultura pop) e 150 de Futebol.
-• Novos temas: !quiz tema direito, farmacia, pop e futebol.
+📚 *Mais 400 perguntas: agora são 1.020!*
+• 20 perguntas novas em cada um dos 20 temas existentes, com explicação, alternativas e níveis fácil, médio e difícil.
+• Os filtros de !quiz tema e !quiz dificuldade continuam funcionando; histórico e rankings preservados.
+
+🎲 *Jogos valendo usos de quiz*
+• Contra o bot: !dado 4 quiz 1, !ppt pedra quiz 1, !caraoucoroa cara quiz 1, !slot quiz 1 e outros.
+• Entre pessoas: !jokenpo @pessoa pedra quiz 2 e !jokenpo aceitar quiz. A mão de quem aceita é sorteada, para a escolha pública não dar vantagem.
+• Também em !duel, !dueldado e !parimpar. O perdedor transfere usos ao vencedor; empate não transfere.
+• !jogosquiz mostra todas as regras e prêmios. Apostas de 1 a 20 usos; é preciso ter saldo disponível.
+• Usa a cota diária e os extras, sem mexer nos pontos do ranking. Ganhos valem até meia-noite neste grupo.
+• !perfil mostra o saldo. !quiz dar @pessoa 5 permite ao superadmin conceder extras.
 
 🌠 *Estrela da Sorte*
 • Cai 2 vezes por dia aqui no grupo, em horário sorteado: uma entre 10h e 16h e outra entre 16h e 22h.
@@ -39,6 +46,7 @@ export const updateNotes = `📢 *Notas da atualização • 30/11/2026*
 • O !perfil mostra quantas estrelas cada um capturou.
 
 🗳️ *Quiz por enquete*
+• A pergunta chega em mensagem própria; 3 segundos depois vem a enquete com as alternativas.
 • Vote na enquete ou use !quiz A. Vale o primeiro voto.
 • Erros não geram mensagem; só o acerto é anunciado.
 • Depois do acerto, a enquete "Próxima rodada?" abre outra pergunta ou mostra o ranking.`;

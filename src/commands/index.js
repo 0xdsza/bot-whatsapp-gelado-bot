@@ -1,3 +1,4 @@
+import {handlesQuizGame,quizGameCommand,quizGamesHelpCommand} from './quizGames.js';
 import groupControlCommand from './moderation.js';
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from '../services/moderationService.js';
 import {isOwner} from '../services/permissions.js';
@@ -53,6 +54,7 @@ import admCommand from './adm.js';
 import { getCustomCommand } from '../services/customCommandService.js';
 
 export const commands = {
+    jogosquiz:quizGamesHelpCommand,
     pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,unban:banCommand,
     revisao:reviewCommand,desafio:challengeCommand,temporada:seasonCommand,album:albumCommand,trocar:tradeCommand,
     enquete:enqueteCommand,lembrete:lembreteCommand,aniversario:aniversarioCommand,sorteio:sorteioCommand,quiz:quizCommand,
@@ -132,7 +134,8 @@ const handleCommand = async (message, command, instance) => {
     // Se tiver handler nativo, executa
     if (commandHandler) {
         try {
-            await commandHandler(message, instance, args, commandName);
+            if(handlesQuizGame(commandName,args))await quizGameCommand(message,instance,args,commandName);
+            else await commandHandler(message, instance, args, commandName);
         } catch (error) {
             console.error('Erro ao processar comando:', error.message);
             await recordEvent('error', `Falha no comando !${commandName}.`);
