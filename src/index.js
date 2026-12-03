@@ -3,6 +3,7 @@ import {isOwner} from './services/permissions.js';
 import {prepareMessageIdentity} from './services/messageIdentityService.js';
 import {recordCommandActivity} from './services/activityService.js';
 import express from 'express';
+import { startGoalMonitor } from './services/goalService.js';
 import dotenv from 'dotenv';
 import handleCommand from './commands/index.js';
 import { sendMessage, sendReply } from './services/evolutionApi.js';
@@ -315,6 +316,7 @@ export async function startServer() {
     startMonitoring();
     startCommunityTimers();
     startStarTimers();
+    startGoalMonitor();
     const server=app.listen(PORT,()=>console.log(`Gelado Bot online na porta ${PORT}`));
     return server;
 }

@@ -1,5 +1,33 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
+### Avisos de gols do Brasileirão
+
+`!sonho` acompanha exclusivamente a rodada final de 02/12/2026: placares,
+projeção do Z4 e cenários para Grêmio, Inter, Mirassol e Botafogo. Calcula os
+20 clubes usando a base congelada após 37 jogos em `src/content/relegation2026.json`,
+sem somar a rodada novamente numa tabela já atualizada. Inclui Corinthians na
+comparação e marca empates na linha de corte como pendentes de confronto direto/cartões.
+Não promete resolver esses critérios sem dados. Placares usam o cache de 30 segundos.
+Após essa data, orienta usar os comandos atuais.
+
+Referências dos cenários: [Itatiaia](https://www.itatiaia.com.br/esportes/futebol/futebol-nacional/brasileirao-serie-a/os-cenarios-na-luta-contra-o-rebaixamento-na-ultima-rodada-da-serie-a-do-brasileiro/),
+[ge](https://ge.globo.com/rs/futebol/brasileirao-serie-a/noticia/2026/12/01/gre-nal-indireto-gremio-e-inter-podem-influenciar-rebaixamento-do-rival-veja-cenario.ghtml)
+e [regulamento CBF](https://stcbfsiteprdimgbrs.blob.core.windows.net/img-site/cdn/REC_Brasileiro_Serie_A_2026_c984f8cf05.pdf).
+
+Use `!gols` para todos os placares de hoje (ao vivo, encerrados e agendados),
+`!brasileirao` para priorizar jogos ao vivo e `!tabelabrasileirao` para a classificação.
+As consultas usam `site.web.api.espn.com`, acessível pela VPS.
+
+O bot consulta a ESPN a cada 30 segundos e envia mudanças de placar exclusivamente
+ao grupo É o kikas (`557399910230-1628371824@g.us`). O atraso também depende da
+atualização da fonte. A primeira consulta só registra o placar, sem anunciar gols
+antigos. Correções de placar são identificadas como revisão/VAR. Grupos pausados
+ou com `brasileirao` desativado não recebem avisos nem acumulam alertas.
+O estado fica em `src/data/footballGoals.json`, preservado entre reinícios e incluído
+no backup de dados. Uma entrega incerta é registrada no painel e não é reenviada
+automaticamente para evitar duplicação. Vários gols entre consultas aparecem em
+um único aviso com o placar atualizado.
+
 Bot de WhatsApp refatorado para usar Evolution API com suporte apenas para grupos.
 
 ## 🚀 Funcionalidades

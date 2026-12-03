@@ -16,6 +16,8 @@ const helpCommand = async (message, instance) => {
 • !libertadores - Jogos de hoje/ao vivo da Libertadores
 • !sulamericana - Jogos de hoje/ao vivo da Sul-Americana
 • !brasileirao - Jogos de hoje/ao vivo do Brasileirão
+• !gols - Todos os placares de hoje do Brasileirão
+• !sonho - Quem está caindo e os cenários da última rodada
 • !tabelabrasileirao - Tabela do Brasileirão
 • !tabelalibertadores - Grupos da Libertadores
 

@@ -21,9 +21,9 @@ const localDate = (date) => new Intl.DateTimeFormat('en-CA', { timeZone: timezon
 const compact = (date) => localDate(date).replaceAll('-', '');
 const stamp = (date) => new Intl.DateTimeFormat('pt-BR', { timeZone: timezone, day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(date);
 const footer = () => `\n\nFonte: ESPN • Consulta: ${stamp(new Date())} (Brasília)`;
-async function scoreboard(slug, dates) {
+export async function scoreboard(slug, dates) {
     return cached(`games:${slug}:${dates}`, 30000, async () => {
-        const { data } = await http.get(`https://site.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard`, { params: { dates, limit: 100, lang: 'pt', region: 'br' } });
+        const { data } = await http.get(`https://site.web.api.espn.com/apis/site/v2/sports/soccer/${slug}/scoreboard`, { params: { dates, limit: 100, lang: 'pt', region: 'br' } });
         if (!Array.isArray(data.events)) throw new Error('Placar ESPN em formato inesperado');
         return data.events;
     });
@@ -61,6 +61,13 @@ export async function getFootballGames(key, now = new Date()) {
     const lines = selected.slice(0, 12).map(formatGame).filter(Boolean);
     return `⚽ *${league.name} — ${title}*\n\n${lines.length ? lines.join('\n\n') : 'Nenhum jogo informado pela fonte nesse período.'}${selected.length > 12 ? '\n\nMostrando os primeiros 12 jogos.' : ''}${footer()}`;
 }
+export async function getCurrentScores(now = new Date()) {
+    const batches = await Promise.all([-1, 0, 1].map(offset => scoreboard('bra.1', compact(new Date(now.getTime() + offset * 86400000)))));
+    const events = [...new Map(batches.flat().map(event => [event.id, event])).values()]
+        .filter(event => localDate(new Date(event.date)) === localDate(now))
+        .sort((a, b) => new Date(a.date) - new Date(b.date));
+    return `⚽ *Brasileirão Série A — Placares de hoje*\n\n${events.map(formatGame).filter(Boolean).join('\n\n') || 'Nenhum jogo informado para hoje.'}${footer()}`;
+}
 export function collectStandings(node, result = []) {
     if (Array.isArray(node.standings?.entries) && node.standings.entries.length) result.push({ ...node.standings, name: node.name });
     for (const child of node.children || []) collectStandings(child, result);
@@ -80,7 +87,7 @@ export function formatStandings(data, key) {
 export async function getFootballStandings(key) {
     const { slug } = leagues[key];
     const data = await cached(`table:${slug}`, 300000, async () => {
-        const response = await http.get(`https://site.api.espn.com/apis/v2/sports/soccer/${slug}/standings`, { params: { lang: 'pt', region: 'br' } });
+        const response = await http.get(`https://site.web.api.espn.com/apis/v2/sports/soccer/${slug}/standings`, { params: { lang: 'pt', region: 'br' } });
         if (!response.data?.children && !response.data?.standings) throw new Error('Tabela ESPN em formato inesperado');
         return response.data;
     });

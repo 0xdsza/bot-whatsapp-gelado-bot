@@ -1,0 +1,187 @@
+{
+  "season": 2026,
+  "round": 37,
+  "source": "https://site.web.api.espn.com/apis/v2/sports/soccer/bra.1/standings",
+  "teams": [
+    {
+      "id": "819",
+      "name": "Flamengo",
+      "points": 81.0,
+      "wins": 24.0,
+      "gd": 43.0,
+      "gf": 76.0,
+      "played": 37.0
+    },
+    {
+      "id": "2029",
+      "name": "Palmeiras",
+      "points": 74.0,
+      "wins": 21.0,
+      "gd": 35.0,
+      "gf": 64.0,
+      "played": 37.0
+    },
+    {
+      "id": "2022",
+      "name": "Cruzeiro",
+      "points": 69.0,
+      "wins": 21.0,
+      "gd": 10.0,
+      "gf": 60.0,
+      "played": 37.0
+    },
+    {
+      "id": "3445",
+      "name": "Fluminense",
+      "points": 63.0,
+      "wins": 18.0,
+      "gd": 14.0,
+      "gf": 57.0,
+      "played": 37.0
+    },
+    {
+      "id": "3458",
+      "name": "Athletico Paranaense",
+      "points": 57.0,
+      "wins": 16.0,
+      "gd": 6.0,
+      "gf": 56.0,
+      "played": 37.0
+    },
+    {
+      "id": "9967",
+      "name": "Bahia",
+      "points": 57.0,
+      "wins": 15.0,
+      "gd": 5.0,
+      "gf": 52.0,
+      "played": 37.0
+    },
+    {
+      "id": "2674",
+      "name": "Santos",
+      "points": 53.0,
+      "wins": 14.0,
+      "gd": 1.0,
+      "gf": 54.0,
+      "played": 37.0
+    },
+    {
+      "id": "7632",
+      "name": "Atlético-MG",
+      "points": 52.0,
+      "wins": 14.0,
+      "gd": 2.0,
+      "gf": 45.0,
+      "played": 37.0
+    },
+    {
+      "id": "6079",
+      "name": "Red Bull Bragantino",
+      "points": 50.0,
+      "wins": 14.0,
+      "gd": 4.0,
+      "gf": 46.0,
+      "played": 37.0
+    },
+    {
+      "id": "3454",
+      "name": "Vasco da Gama",
+      "points": 50.0,
+      "wins": 14.0,
+      "gd": -3.0,
+      "gf": 49.0,
+      "played": 37.0
+    },
+    {
+      "id": "2026",
+      "name": "São Paulo",
+      "points": 48.0,
+      "wins": 13.0,
+      "gd": 1.0,
+      "gf": 43.0,
+      "played": 37.0
+    },
+    {
+      "id": "3456",
+      "name": "Coritiba",
+      "points": 46.0,
+      "wins": 12.0,
+      "gd": -11.0,
+      "gf": 43.0,
+      "played": 37.0
+    },
+    {
+      "id": "3457",
+      "name": "Vitória",
+      "points": 44.0,
+      "wins": 12.0,
+      "gd": -13.0,
+      "gf": 44.0,
+      "played": 37.0
+    },
+    {
+      "id": "874",
+      "name": "Corinthians",
+      "points": 44.0,
+      "wins": 11.0,
+      "gd": 0.0,
+      "gf": 44.0,
+      "played": 37.0
+    },
+    {
+      "id": "9169",
+      "name": "Mirassol",
+      "points": 44.0,
+      "wins": 11.0,
+      "gd": -7.0,
+      "gf": 42.0,
+      "played": 37.0
+    },
+    {
+      "id": "6086",
+      "name": "Botafogo",
+      "points": 43.0,
+      "wins": 11.0,
+      "gd": -12.0,
+      "gf": 48.0,
+      "played": 37.0
+    },
+    {
+      "id": "1936",
+      "name": "Internacional",
+      "points": 41.0,
+      "wins": 10.0,
+      "gd": -7.0,
+      "gf": 42.0,
+      "played": 37.0
+    },
+    {
+      "id": "6273",
+      "name": "Grêmio",
+      "points": 41.0,
+      "wins": 10.0,
+      "gd": -9.0,
+      "gf": 41.0,
+      "played": 37.0
+    },
+    {
+      "id": "4936",
+      "name": "Remo",
+      "points": 32.0,
+      "wins": 7.0,
+      "gd": -22.0,
+      "gf": 42.0,
+      "played": 37.0
+    },
+    {
+      "id": "9318",
+      "name": "Chapecoense",
+      "points": 24.0,
+      "wins": 5.0,
+      "gd": -37.0,
+      "gf": 37.0,
+      "played": 37.0
+    }
+  ]
+}

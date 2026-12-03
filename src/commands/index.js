@@ -9,6 +9,8 @@ import {enqueteCommand,lembreteCommand,aniversarioCommand,sorteioCommand,quizCom
 import { authorizeCommand } from '../services/permissions.js';
 import { groupAllows, recordEvent } from '../services/operationsService.js';
 import brasileiraoCommand from './brasileirao.js';
+import golsCommand from './gols.js';
+import sonhoCommand from './sonho.js';
 import caraoucoroaCommand from './caraoucoroa.js';
 import chatCommand from './chat.js';
 import dadoCommand from './dado.js';
@@ -77,6 +79,8 @@ export const commands = {
     'sulamericana': sulamericanaCommand,
     'smurfdomuca': smurfdomucaCommand,
     'brasileirao': brasileiraoCommand,
+    'gols': golsCommand,
+    'sonho': sonhoCommand,
     'tabelabrasileirao': tabelaBrasileiraoCommand,
     'tabelalibertadores': tabelaLibertadoresCommand,
     'vctamericas': vctamericasCommand,

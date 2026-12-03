@@ -1,0 +1,332 @@
+[
+  {
+    "id": "401841338",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "3458",
+              "displayName": "Athletico-PR"
+            },
+            "score": "1",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "2026",
+              "displayName": "São Paulo"
+            },
+            "score": "1",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841339",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "9967",
+              "displayName": "Bahia"
+            },
+            "score": "1",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "7632",
+              "displayName": "Atlético-MG"
+            },
+            "score": "1",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841340",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "2022",
+              "displayName": "Cruzeiro"
+            },
+            "score": "0",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "1936",
+              "displayName": "Internacional"
+            },
+            "score": "1",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841341",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "819",
+              "displayName": "Flamengo"
+            },
+            "score": "0",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "9318",
+              "displayName": "Chapecoense"
+            },
+            "score": "0",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841347",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "6273",
+              "displayName": "Grêmio"
+            },
+            "score": "0",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "9169",
+              "displayName": "Mirassol"
+            },
+            "score": "0",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841343",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "2029",
+              "displayName": "Palmeiras"
+            },
+            "score": "0",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "3456",
+              "displayName": "Coritiba"
+            },
+            "score": "0",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841344",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "6079",
+              "displayName": "Red Bull Bragantino"
+            },
+            "score": "0",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "3445",
+              "displayName": "Fluminense"
+            },
+            "score": "0",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841345",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "4936",
+              "displayName": "Remo"
+            },
+            "score": "0",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "874",
+              "displayName": "Corinthians"
+            },
+            "score": "0",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841346",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "2674",
+              "displayName": "Santos"
+            },
+            "score": "3",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "6086",
+              "displayName": "Botafogo"
+            },
+            "score": "0",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "id": "401841342",
+    "date": "2026-12-03T00:30Z",
+    "competitions": [
+      {
+        "status": {
+          "type": {
+            "state": "in",
+            "completed": false
+          },
+          "displayClock": "45'"
+        },
+        "competitors": [
+          {
+            "team": {
+              "id": "3454",
+              "displayName": "Vasco da Gama"
+            },
+            "score": "2",
+            "homeAway": "home"
+          },
+          {
+            "team": {
+              "id": "3457",
+              "displayName": "Vitória"
+            },
+            "score": "0",
+            "homeAway": "away"
+          }
+        ]
+      }
+    ]
+  }
+]
