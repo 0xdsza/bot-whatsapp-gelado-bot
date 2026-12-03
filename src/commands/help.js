@@ -1,137 +1,82 @@
-import { readOperations } from '../services/operationsService.js';
-import { sendReply } from '../services/evolutionApi.js';
-import { listCustomCommands } from '../services/customCommandService.js';
+import {readOperations} from '../services/operationsService.js';
+import {sendReply} from '../services/evolutionApi.js';
+import {listCustomCommands} from '../services/customCommandService.js';
+import {isOwner,isGroupAdmin,ownerCommands,groupAdminCommands} from '../services/permissions.js';
+import {commands} from './index.js';
 
-const helpCommand = async (message, instance) => {
-    const customCommands = await listCustomCommands();
-    const customCommandsList = customCommands.length > 0 
-        ? customCommands.map(cmd => `• !${cmd}`).join('\n')
-        : '• Nenhum comando personalizado criado';
-
-    const helpMessage = `
-🤖 *Bot de WhatsApp - Comandos Disponíveis*
-📢 !update - Novidades da última atualização
-
-⚽ *Futebol*
-• !libertadores - Jogos de hoje/ao vivo da Libertadores
-• !sulamericana - Jogos de hoje/ao vivo da Sul-Americana
-• !brasileirao - Jogos de hoje/ao vivo do Brasileirão
-• !gols - Todos os placares de hoje do Brasileirão
-• !sonho - Quem está caindo e os cenários da última rodada
-• !tabelabrasileirao - Tabela do Brasileirão
-• !tabelalibertadores - Grupos da Libertadores
-
-🎲 *Apostas de usos de quiz*
-• !jogosquiz - Regras, prêmios e exemplos de todos os jogos
-• !dado 4 quiz 1 - Aposta contra o bot
-• !jokenpo @pessoa pedra quiz 2 - Desafia valendo usos
-• !jokenpo aceitar quiz - Aceita; sua mão será sorteada
-
-📚 *Estudo e competição*
-• !quiz temas - Temas e instruções
-• !quiz tema calculo / lol / valorant / geral / direito / farmacia / pop / futebol - Escolhe o assunto
-• !quiz dificuldade facil / medio / dificil - +4 / +6 / +8 (erro −5 / −4 / −3)
-• !quiz aleatorio - Volta a misturar temas e níveis
-• !revisao / !revisao A - Treina suas questões erradas
-• !desafio @pessoa - Disputa de cinco perguntas
-• !desafio aceitar / A / status / cancelar
-• !temporada - Ranking mensal do grupo
-• !temporada historico - Medalhistas dos meses anteriores
-
-🎮 *Valorant*
-• !vctamericas - Eventos e datas do VCT Americas (VLR)
-• !rank [nome#tag] - Rank de um jogador
-• !vlr - Últimos resultados mundiais
-
-👤 *Meu perfil*
-• !perfil - Seu elo, ranking e estatísticas do quiz
-• !me - Perfil completo: saldos, cartas, duelos e quiz
-• !album - Coleção e raridades das cartas deste grupo
-• !trocar @pessoa SEU_ID ID_DELA - Propõe uma troca
-• !trocar aceitar ID / cancelar ID - Responde à proposta
-
-📷 *Ranking de Imagens*
-• !register - Registra uma foto no ranking (use legenda para dar nome)
-• !random - Carta do grupo para votar (5 usos/dia; 3 reações/dia)
-• !carta [posição] - Mostra a carta da imagem (visualização sem votos)
-• !imgrank - Top 10 das cartas deste grupo
-
-🎁 *Giveaways*
-• !dice - Jogo do dado com reset de limites
-• !roleta - Roleta da sorte por período
-• !caixa - Caixa misteriosa diária
-• !raspadinha - Raspadinha diária
-• !tesouro - Baú do tesouro diário
-• !slot - Slot da sorte diário
-• !meteoro - Chuva de meteoros diária
-
-🗳️ *Grupo*
-• !enquete Pergunta | Opção 1 | Opção 2 - Votação
-• !sorteio @pessoa1 @pessoa2 - Sorteia um mencionado
-• !aniversario cadastrar DD/MM - Cadastra sua data
-• !aniversario lista - Lista os aniversários do grupo
-
-🧠 *Quiz*
-• !quiz - Abre uma pergunta por 60 segundos
-• !quiz A - Responde (A, B, C ou D) ou vote na enquete
-• !quiz ranking - Ranking deste grupo com elo
-• !quiz elos - Tabela de elos e limite diário
-
-🎲 *Jogos*
-• !dado - Rola um dado (1-6)
-• !caraoucoroa - Cara ou coroa
-• !duel - Duelo cara ou coroa com aposta
-• !parimpar - Duelo par ou ímpar com aposta
-• !dueldado - Duelo do dado com aposta
-• !jokenpo - Duelo jokenpô com aposta
-• !ppt [pedra/papel/tesoura] - Pedra, papel ou tesoura
-
-😄 *Diversão*
-• !gato - Foto aleatória de gato
-• !chat [mensagem] - Conversa com IA
-• !smurfdomuca - Arte smurfdomuca
-
-⏰ *Agendamento*
-• !lembrete 30m mensagem - Agenda diretamente
-• !lembrete listar - Seus lembretes pendentes
-• !lembrete cancelar ID - Cancela um lembrete
-• !cron [minutos] - Agenda texto ou figurinha (administradores)
-• !cancelar - Cancela a configuração em andamento
-
-📱 *Outros*
-• !sticker - Converte imagem/vídeo em figurinha
-• !stickersom - Converte vídeo com áudio em figurinha com som (até 6 s)
-• !make [nome] - Cria comando personalizado
-• !adm [1-100] - Desafio para ganhar título por 24h (1 tentativa por período)
-• !everyone - Marca todos do grupo (administradores)
-• !ping - Verifica se o bot está online
-• !ajuda - Mostra esta mensagem
-
-🔒 *Superadmin do bot*
-• !quiz dar @pessoa 5 - Dá usos extras até meia-noite neste grupo
-• !pausar - Pausa somente este grupo
-• !continuar / !retomar - Retoma mesmo se o grupo estiver pausado
-• !bot status - Consulta o estado do grupo
-• !star - Lança uma Estrela da Sorte no É o kikas
-• !ban @pessoa perm motivo - Bloqueia o contato em todos os grupos
-• !ban @pessoa 24 motivo - Bloqueia por horas
-• !unban @pessoa (ou !desbanir) - Libera o contato
-
-🛠️ *Personalizados*
-${customCommandsList}
-
-_Bot funciona apenas em grupos!_
-    `.trim();
-
-    const group=(await readOperations()).groups[message.key.remoteJid];
-    const disabled=group?.disabledCommands || [];
-    const visibleHelp=helpMessage.split('\n').filter(line=>{const command=line.match(/^• !(\w+)/)?.[1];return !command || !disabled.includes(command);}).join('\n');
-    await sendReply(
-        instance,
-        message.key.remoteJid,
-        visibleHelp,
-        message.key.id
-    );
-};
-
-export default helpCommand;
+export const helpCategories = [
+    {id:'quiz',label:'🧠 Quiz e estudo',entries:[
+        ['quiz','!quiz — pergunta por 60 segundos'],['quiz','!quiz A — responde ou vote na enquete'],
+        ['quiz','!quiz temas — assuntos disponíveis'],['quiz','!quiz tema calculo — escolhe um tema'],
+        ['quiz','!quiz dificuldade medio — fácil/médio/difícil'],['quiz','!quiz aleatorio — mistura temas e níveis'],
+        ['quiz','!quiz ranking / !quiz elos — ranking e limites'],['revisao','!revisao / !revisao A — treino sem pontos'],
+        ['desafio','!desafio @pessoa — disputa de cinco perguntas'],['desafio','!desafio aceitar / A / status / cancelar'],
+        ['temporada','!temporada / !temporada historico — ranking mensal']]},
+    {id:'jogos',label:'🎮 Jogos e duelos',entries:[
+        ['jogosquiz','!jogosquiz — regras de apostas de usos de quiz'],['dado','!dado — rola um dado'],
+        ['dado','!dado 4 quiz 1 — aposta 1 uso de quiz'],['caraoucoroa','!caraoucoroa — cara ou coroa'],
+        ['ppt','!ppt pedra — joga contra o bot'],['duel','!duel @pessoa cara — duelo de moeda'],
+        ['dueldado','!dueldado @pessoa 4 — duelo de dado'],['parimpar','!parimpar @pessoa par — par ou ímpar'],
+        ['jokenpo','!jokenpo @pessoa pedra quiz 1 — duelo valendo quiz'],['dice','!dice 4 — dado com prêmios'],
+        ...['roleta','caixa','raspadinha','tesouro','slot','meteoro'].map(c=>[c,`!${c} — sorteio com prêmios`]),
+        ['adm','!adm 42 — desafio numérico (não concede permissão)'],['gift','!gift — presentes entre participantes']]},
+    {id:'perfil',label:'🏆 Perfil, missões e conquistas',entries:[
+        ['perfil','!perfil — elo e estatísticas do quiz'],['me','!me — perfil completo'],
+        ['missoes','!missoes — objetivos da semana'],['conquistas','!conquistas — títulos e progresso'],
+        ['titulo','!titulo sabido — seleciona um título desbloqueado'],['titulo','!titulo remover — remove o título']]},
+    {id:'cartas',label:'🃏 Cartas e coleção',entries:[
+        ['register','!register — registra uma imagem (envie a foto depois)'],['random','!random — sorteia uma carta para votar'],
+        ['carta','!carta 1 — consulta uma carta'],['imgrank','!imgrank — ranking das cartas'],
+        ['album','!album / !album 2 / !album ver ID — sua coleção'],['trocar','!trocar @pessoa SEU_ID ID_DELA — propõe troca'],
+        ['trocar','!trocar aceitar ID / !trocar cancelar ID']]},
+    {id:'grupo',label:'👥 Grupo e lembretes',entries:[
+        ['enquete','!enquete Pergunta | Opção 1 | Opção 2'],['sorteio','!sorteio @pessoa1 @pessoa2 — sorteia um participante'],
+        ['aniversario','!aniversario cadastrar 15/08 / lista / remover'],['lembrete','!lembrete 30m beber água — lembrete pessoal'],
+        ['lembrete','!lembrete listar / !lembrete cancelar ID']]},
+    {id:'figurinhas',label:'🎨 Figurinhas e diversão',entries:[
+        ['sticker','!sticker — foto/vídeo em figurinha; use na legenda ou responda à mídia'],
+        ['stickersom','!stickersom — vídeo em figurinha com som (até 6 segundos)'],
+        ['gato','!gato — foto de gato'],['chat','!chat sua mensagem — conversa com IA'],['smurfdomuca','!smurfdomuca — arte']]},
+    {id:'esportes',label:'⚽ Futebol e e-sports',entries:[
+        ['gols','!gols — todos os placares de hoje do Brasileirão'],['brasileirao','!brasileirao — jogos ao vivo/hoje'],
+        ['tabelabrasileirao','!tabelabrasileirao — classificação'],['sonho','!sonho — disputa contra o Z4 na rodada final de 2026'],
+        ['libertadores','!libertadores — jogos'],['sulamericana','!sulamericana — jogos'],
+        ['tabelalibertadores','!tabelalibertadores — fase de grupos'],['vctamericas','!vctamericas — eventos de Valorant'],
+        ['rank','!rank nome#tag — rank individual'],['vlr','!vlr — resultados mundiais']]},
+    {id:'admin',label:'⚙️ Administração',entries:[
+        ['config','!config — configurações do grupo pelo WhatsApp'],['config','!config desativar gato / !config ativar gato'],
+        ['config','!config intervalo 10 / !config limite 30 — limites deste grupo'],
+        ['everyone','!everyone — menciona todos'],['cron','!cron 30 — agenda texto ou figurinha'],
+        ['pausar','!pausar — pausa este grupo (dono)'],['continuar','!continuar — retoma este grupo (dono)'],
+        ['bot','!bot status — estado do grupo (dono)'],['make','!make nome — cria comando (dono)'],
+        ['star','!star — Estrela da Sorte (dono)'],['ban','!ban @pessoa 24 motivo / !ban @pessoa perm motivo (dono)'],
+        ['unban','!unban @pessoa — remove ban (dono)'],['clear','!clear confirmar — reset geral (dono)'],
+        ['quiz','!quiz dar @pessoa 5 — concede usos extras (dono)','owner']]},
+    {id:'outros',label:'📌 Outros e personalizados',entries:[['ping','!ping — verifica o bot'],['update','!update — novidades'],['cancelar','!cancelar — abandona configuração em andamento']]}
+];
+const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
+export function visibleHelpCategories({disabled=[],owner=false,admin=false,custom=[]}={}) {
+    const allowed=(c,role)=>!disabled.includes(c)&&(!ownerCommands.has(c)||owner)&&(!groupAdminCommands.has(c)||admin||owner)&&(role!=='owner'||owner);
+    return helpCategories.map(category=>({...category,entries:[...category.entries,...(category.id==='outros'?custom.map(c=>[c,`!${c} — personalizado`]):[])].filter(([c,,role])=>allowed(c,role))})).filter(c=>c.entries.length);
+}
+export default async function helpCommand(message,instance,args=[]) {
+    let owner=isOwner(message),admin=false;
+    try { admin=await isGroupAdmin(message,instance); owner=isOwner(message); } catch {}
+    const state=await readOperations(),group=state.groups[message.key.remoteJid];
+    const custom=(await listCustomCommands()).filter(c=>!Object.hasOwn(commands,c));
+    const categories=visibleHelpCategories({disabled:group?.disabledCommands||[],owner,admin,custom});
+    const alias={futebol:'esportes',valorant:'esportes',estudo:'quiz',missoes:'perfil',conquistas:'perfil',colecao:'cartas',sticker:'figurinhas',diversao:'figurinhas',administracao:'admin',personalizados:'outros'};
+    const requested=normalize(args[0]||'');const key=alias[requested]||requested;
+    let text;
+    if(!key) text=`🤖 *Comandos Disponíveis*\n━━━━━━━━━━━━━━━━━━\n\nEscolha uma categoria:\n\n${categories.map(c=>`${c.label}\n👉 !ajuda ${c.id}`).join('\n\n')}\n\n📖 !ajuda tudo — lista completa disponível para você.\n📌 As opções respeitam os comandos liberados neste grupo e suas permissões.`;
+    else {
+        const selected=key==='tudo'?categories:categories.filter(c=>c.id===key);
+        text=selected.length?selected.map(c=>`${c.label}\n━━━━━━━━━━━━━━━━━━\n\n${c.entries.map(([,line])=>'• '+line).join('\n')}`).join('\n\n')+'\n\n↩️ !ajuda — outras categorias': '❓ Categoria indisponível. Use !ajuda para ver as opções deste grupo.';
+    }
+    let part='';
+    for(const line of text.split('\n')) {
+        if(part.length+line.length+1>3500){await sendReply(instance,message.key.remoteJid,part.trim(),message.key.id);part='';}
+        part+=line+'\n';
+    }
+    if(part.trim())await sendReply(instance,message.key.remoteJid,part.trim(),message.key.id);
+}

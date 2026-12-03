@@ -1,4 +1,5 @@
 import { sendReply } from '../services/evolutionApi.js';
+import { recordSimpleGame } from '../services/achievementService.js';
 
 const caraoucoroaCommand = async (message, instance) => {
     const resultado = Math.random() < 0.5 ? 'Cara' : 'Coroa';
@@ -10,6 +11,7 @@ const caraoucoroaCommand = async (message, instance) => {
         `${emoji} Resultado: *${resultado}*!`,
         message.key.id
     );
+    await recordSimpleGame(message, instance, 'caraoucoroa');
 };
 
 export default caraoucoroaCommand;

@@ -1,5 +1,33 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
+### Missões, conquistas e configuração pelo WhatsApp (03/12/2026)
+
+- `!missoes`: semana de segunda a domingo em Brasília. Objetivos: 12 respostas
+  válidas de quiz/desafio, 5 acertos e 5 jogos concluídos. Contam os jogos normais
+  `!dado`, `!caraoucoroa`, `!ppt` e todos os jogos no modo `quiz`. Convites,
+  cancelamentos, consultas e revisões não contam. Cada resultado é contado uma
+  vez. A semana renova segunda às 00h; títulos e total de semanas completas ficam.
+- `!conquistas`: sete títulos permanentes por grupo, por acertos, jogos e semanas
+  concluídas. `!titulo ID` seleciona um título desbloqueado para `!perfil`, `!me`
+  e `!profile`; `!titulo remover` retira. Prêmios são cosméticos, sem alterar
+  pontuação, saldos ou limites. Contagem nova, sem migração de histórico.
+- `!ajuda`: menu de categorias. Exemplos: `!ajuda quiz`, `!ajuda jogos`,
+  `!ajuda perfil`, `!ajuda cartas`, `!ajuda grupo`, `!ajuda figurinhas`,
+  `!ajuda esportes`, `!ajuda admin`, `!ajuda outros`. `!ajuda tudo` divide a lista
+  em mensagens menores. Opções desativadas e comandos sem permissão são ocultados.
+- `!config`: administrador real do grupo ou dono pode consultar as opções,
+  usar `!config comandos`, `!config ativar NOME`, `!config desativar NOME`,
+  `!config intervalo 10` (1–120 segundos por pessoa/comando) e `!config limite 30`
+  (1–100 comandos/minuto). `!config intervalo padrao` e `!config limite padrao`
+  voltam aos limites globais do painel. Alterações são atômicas e afetam só o
+  grupo atual. Comandos do dono, ajuda, config e cancelamento são protegidos.
+  Pausar/retomar e banir continuam exclusivos do dono; um grupo pausado precisa
+  ser retomado por ele antes de usar config. O título de `!adm` não dá permissão.
+
+Missões, títulos e vínculos verificados de identidade ficam em `community.json`;
+ajustes do grupo em `operations.json`. Ambos entram nos backups existentes.
+Testes isolados: `node --experimental-test-module-mocks --test test/engagement.test.js`.
+
 ### Avisos de gols do Brasileirão
 
 `!sonho` acompanha exclusivamente a rodada final de 02/12/2026: placares,

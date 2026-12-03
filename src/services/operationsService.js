@@ -27,6 +27,20 @@ export async function updateSettings(patch) {
     if (typeof patch.defaultEnabled !== 'boolean' || !Number.isInteger(patch.cooldownSeconds) || patch.cooldownSeconds < 1 || patch.cooldownSeconds > 120 || !Number.isInteger(patch.groupPerMinute) || patch.groupPerMinute < 1 || patch.groupPerMinute > 100) throw new Error('Limites inválidos');
     return store.update(s => { s.settings = { defaultEnabled: patch.defaultEnabled, cooldownSeconds: patch.cooldownSeconds, groupPerMinute: patch.groupPerMinute }; });
 }
+export async function configureGroup(id, change) {
+    if(!id?.endsWith('@g.us'))throw new Error('Grupo inválido.');
+    if(!['command','cooldownSeconds','groupPerMinute'].includes(change.type))throw new Error('Configuração inválida.');
+    if(change.type==='command'&&(!/^[a-z0-9_-]{1,30}$/.test(change.command||'')||typeof change.enabled!=='boolean'))throw new Error('Comando inválido.');
+    const max=change.type==='cooldownSeconds'?120:100;
+    if(change.type!=='command'&&change.value!==null&&(!Number.isInteger(change.value)||change.value<1||change.value>max))throw new Error(`Informe um número de 1 a ${max}, ou padrao.`);
+    return store.update(s=>{
+        const g=s.groups[id];if(!g)throw new Error('Grupo não encontrado.');
+        if(change.type==='command')g.disabledCommands=change.enabled?(g.disabledCommands||[]).filter(c=>c!==change.command):[...new Set([...(g.disabledCommands||[]),change.command])];
+        else {g.limits ||= {};if(change.value===null)delete g.limits[change.type];else g.limits[change.type]=change.value;}
+        return g;
+    });
+}
+export const effectiveGroupLimits=(state,id)=>({...state.settings,...state.groups[id]?.limits});
 export async function groupAllows(id, command) {
     const state = await store.read();
     const group = state.groups[id];
@@ -55,7 +69,7 @@ const userTimes = new Map();
 const groupTimes = new Map();
 export async function allowRate(group, actor, now = Date.now(), command = '') {
     if (!actor) return false;
-    const { settings } = await store.read();
+    const settings = effectiveGroupLimits(await store.read(),group);
     const key = `${group}:${actor}:${command}`;
     const recent = (groupTimes.get(group) || []).filter(t => t > now - 60000);
     if ((userTimes.get(key) ?? -Infinity) + (command.endsWith(':resposta')?Math.min(settings.cooldownSeconds,1):settings.cooldownSeconds) * 1000 > now || recent.length >= settings.groupPerMinute) return false;

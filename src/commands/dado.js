@@ -1,4 +1,5 @@
 import { sendReply } from '../services/evolutionApi.js';
+import { recordSimpleGame } from '../services/achievementService.js';
 
 const dadoCommand = async (message, instance) => {
     const resultado = Math.floor(Math.random() * 6) + 1;
@@ -18,6 +19,7 @@ const dadoCommand = async (message, instance) => {
         `🎲 Você tirou: ${dados[resultado]} (${resultado})`,
         message.key.id
     );
+    await recordSimpleGame(message, instance, 'dado');
 };
 
 export default dadoCommand;

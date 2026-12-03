@@ -1,4 +1,5 @@
 import {learningProfile} from '../services/learningService.js';
+import {userAchievements,titleLine} from '../services/achievementService.js';
 import { sendReply } from '../services/evolutionApi.js';
 import { getUserProfile } from '../services/imageRankService.js';
 
@@ -11,6 +12,7 @@ const profileCommand = async (message, instance, args = [], commandName) => {
         const quizOnly = commandName === 'perfil';
         const profile = quizOnly ? null : await getUserProfile(userNumber, message.pushName, message.key.remoteJid);
         const learning=await learningProfile(message);
+        const achievements=await userAchievements(message);
         const stats=learning.stats;
         const elo=learning.elo;const left=learning.quizRemaining;
         const name=String(message.pushName||'Participante').replace(/[\r\n*_~`]/g,'').slice(0,60);
@@ -26,6 +28,7 @@ const profileCommand = async (message, instance, args = [], commandName) => {
             '',
             `Desafios de quiz: ${stats?.challengeWins||0} vitórias / ${stats?.challengePlayed||0} partidas`,
             `Questões para revisar: ${learning.reviewCount}`,`Medalhas mensais: ${learning.medals.length?learning.medals.slice(-12).map(m=>`${m.medal} ${m.month}`).join(' • '):'nenhuma ainda'}`];
+        details.push('',titleLine(achievements),`🏆 ${Object.keys(achievements.unlocked).length} conquistas • ${achievements.totals.weeks} semanas completas • !missoes`);
         await sendReply(instance, message.key.remoteJid, (profile?profile+'\n\n':'')+details.join('\n'), message.key.id);
     } catch (error) {
         console.error('Error in profile command:', error);

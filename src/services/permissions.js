@@ -2,7 +2,7 @@ import {SUPERADMIN_NUMBERS} from '../config.js';
 import {messageIdentity,normalizedJid,prepareMessageIdentity} from './messageIdentityService.js';
 import { getGroupMetadata } from './evolutionApi.js';
 export const ownerCommands = new Set(['ban', 'desbanir', 'unban', 'star', 'clear', 'make', 'pausar', 'continuar', 'retomar', 'bot']);
-export const groupAdminCommands = new Set(['everyone', 'cron']);
+export const groupAdminCommands = new Set(['everyone', 'cron', 'config']);
 export function isOwner(message) {
     if (message.key?.fromMe === true) return true;
     const identity=messageIdentity(message);
@@ -20,6 +20,6 @@ export async function isGroupAdmin(message, instance) {
 }
 export async function authorizeCommand(command, message, instance) {
     if (ownerCommands.has(command)) {if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}return isOwner(message);}
-    if (groupAdminCommands.has(command)) return isGroupAdmin(message, instance);
+    if (groupAdminCommands.has(command)) {try{return await isGroupAdmin(message, instance);}catch{return false;}}
     return true;
 }

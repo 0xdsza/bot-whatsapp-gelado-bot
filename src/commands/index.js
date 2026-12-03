@@ -11,6 +11,9 @@ import { groupAllows, recordEvent } from '../services/operationsService.js';
 import brasileiraoCommand from './brasileirao.js';
 import golsCommand from './gols.js';
 import sonhoCommand from './sonho.js';
+import achievementsCommand from './achievements.js';
+import configCommand from './config.js';
+import {bindAchievementIdentity} from '../services/achievementService.js';
 import caraoucoroaCommand from './caraoucoroa.js';
 import chatCommand from './chat.js';
 import dadoCommand from './dado.js';
@@ -56,6 +59,7 @@ import admCommand from './adm.js';
 import { getCustomCommand } from '../services/customCommandService.js';
 
 export const commands = {
+    missoes:achievementsCommand,conquistas:achievementsCommand,titulo:achievementsCommand,config:configCommand,
     jogosquiz:quizGamesHelpCommand,
     pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,unban:banCommand,
     revisao:reviewCommand,desafio:challengeCommand,temporada:seasonCommand,album:albumCommand,trocar:tradeCommand,
@@ -138,6 +142,7 @@ const handleCommand = async (message, command, instance) => {
     // Se tiver handler nativo, executa
     if (commandHandler) {
         try {
+            await bindAchievementIdentity(message);
             if(handlesQuizGame(commandName,args))await quizGameCommand(message,instance,args,commandName);
             else await commandHandler(message, instance, args, commandName);
         } catch (error) {

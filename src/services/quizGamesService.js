@@ -1,4 +1,5 @@
 import {randomInt} from 'node:crypto';
+import {recordAchievement} from './achievementService.js';
 import {communityStore as store,groupState,InputError} from './communityStore.js';
 import {brazilDay} from './learningService.js';
 import {bindQuizWallet,quizWallet,debitQuizUses,creditQuizUses} from './quizWalletService.js';
@@ -41,6 +42,7 @@ export async function playQuizSolo({group,actors,game,choice,amount,id,now=Date.
     return store.update(s=>{const g=dailyGroup(s,group,now),actor=bindQuizWallet(g,actors);
         return receipt(g,id,()=>{requireBalance(g,actor,amount);const result=resolveQuizSolo(game,choice,amount,pick);
             if(result.delta<0)debitQuizUses(g,actor,-result.delta);else if(result.delta>0)creditQuizUses(g,actor,result.delta);
+            recordAchievement(g,actor,{id,type:'game',now});
             return `${result.text}\n${result.delta>0?`🏆 Ganhou ${result.delta}`:result.delta<0?`💸 Perdeu ${-result.delta}`:'🤝 Empate: nenhum'} uso(s) de quiz.\nSaldo: ${quizWallet(g,actor).available} • válido até meia-noite neste grupo.`;
         });
     });
@@ -70,6 +72,7 @@ export async function finishQuizDuel({group,actors,game,choice,cancel=false,id,n
             if(quizWallet(g,duel.actor).available<duel.amount||quizWallet(g,duel.target).available<duel.amount){delete g.quizDuel;return '❌ Duelo cancelado por saldo insuficiente. Nenhum uso foi transferido.';}
             const result=resolveQuizDuel(game,duel.choice,game==='jokenpo'?choices.jokenpo[pick(0,3)]:choice,pick);
             delete g.quizDuel;
+            for(const participant of [duel.actor,duel.target])recordAchievement(g,participant,{id,type:'game',now});
             if(result.winner===null)return `${result.text}\n🤝 Empate! Nenhum uso de quiz foi transferido.`;
             const players=[duel.actor,duel.target],winner=players[result.winner],loser=players[1-result.winner];
             debitQuizUses(g,loser,duel.amount);creditQuizUses(g,winner,duel.amount);

@@ -1,4 +1,5 @@
 import { sendReply } from '../services/evolutionApi.js';
+import { recordSimpleGame } from '../services/achievementService.js';
 
 const pptCommand = async (message, instance) => {
     const messageContent = message.message?.conversation || 
@@ -39,6 +40,7 @@ const pptCommand = async (message, instance) => {
         resultado,
         message.key.id
     );
+    await recordSimpleGame(message, instance, 'ppt');
 };
 
 export default pptCommand;

@@ -1,4 +1,5 @@
 import {quizWallet} from './quizWalletService.js';
+import {recordAchievement} from './achievementService.js';
 import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
@@ -40,6 +41,7 @@ export function closeSeasons(g,now=Date.now()){
     for(const [key,season]of Object.entries(g.seasons))if(key<current&&!season.closedAt){season.closedAt=now;season.winners=sorted(season.scores).slice(0,3).map((s,i)=>({actor:s.actor,name:s.name,points:s.points,medal:['🥇','🥈','🥉'][i]}));}
 }
 export function recordQuizAttempt(g,actor,name,round,correct,now=Date.now()){
+    recordAchievement(g,actor,{id:round.id,type:'quiz',correct,now});
     const stats=g.stats[actor] ||= {name,attempts:0,correct:0,byTheme:{},since:now,challengeWins:0,challengePlayed:0};
     stats.name=name;stats.attempts++;stats.correct+=Number(correct);stats.byTheme ||= {};
     const theme=stats.byTheme[round.category||'Geral'] ||= {attempts:0,correct:0};theme.attempts++;theme.correct+=Number(correct);
