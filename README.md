@@ -1,5 +1,14 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
+`!usos` mostra os usos disponíveis, aberturas do dia, cota do elo, extras e
+consumos em jogos dos participantes atuais do grupo. `!precisao` mostra o ranking
+de acertos/respostas, com porcentagem, total de tentativas e penalidade adicional
+atual. Empates na porcentagem usam o maior total de respostas. Participa quem
+tem ao menos uma resposta registrada; os totais aparecem para contextualizar a amostra.
+Ambos aceitam página (`!usos 2`, `!precisao 2`), não gastam usos nem notificam os
+participantes com menções. Telefones/LIDs verificados são agrupados; antigos
+membros não aparecem. Falha ao consultar membros gera aviso, sem inventar saldos.
+
 O anti-spam é individual por pessoa e comando: repetir um comando pode bloquear
 somente aquela pessoa naquele comando. Não há bloqueio por volume total do grupo.
 Votos de resposta em enquetes de quiz reconhecidas não entram no anti-spam;

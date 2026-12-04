@@ -9,6 +9,8 @@ export const helpCategories = [
     {id:'quiz',label:'🧠 Quiz e estudo',entries:[
         ['quiz','!quiz — enquete de 10 segundos; só o primeiro voto conta'],['quiz','!quiz A — responde ou vote na enquete'],
         ['quiz','!quiz resultado — último resultado, com os acertos e descontos'],['quiz','!quiz acervo — quantidade de perguntas por tema'],
+        ['usos','!usos / !usos 2 — saldo diário de quiz dos participantes do grupo'],
+        ['precisao','!precisao / !precisao 2 — ranking de precisão, com acertos e respostas'],
         ['quiz','!quiz tema politica / historiabrasil / filosofia — temas novos'],
         ['quiz','!quiz temas — assuntos disponíveis'],['quiz','!quiz tema calculo — escolhe um tema'],
         ['quiz','!quiz dificuldade medio — fácil/médio/difícil'],['quiz','!quiz aleatorio — mistura temas e níveis'],
