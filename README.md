@@ -1,8 +1,8 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
-### Quiz de 6 segundos e acervo de 1.260 perguntas (04/12/2026)
+### Quiz de 10 segundos e acervo de 1.260 perguntas (04/12/2026)
 
-O `!quiz` normal agora prepara a pergunta e abre uma janela de seis segundos
+O `!quiz` normal agora prepara a pergunta e abre uma janela de dez segundos
 após a confirmação de envio da enquete. Se o envio da enquete falhar, a pergunta
 completa é enviada em texto e a janela começa após esse envio. Nenhuma resposta
 ou pontuação é revelada antes de fechar. O primeiro voto válido fica definitivo,

@@ -62,7 +62,7 @@ export function selectQuizQuestion(recent = [], lastCategory, pick = randomInt) 
     return choices[pick(choices.length)];
 }
 export function formatQuestion(round,now=Date.now()){
-    if(round.timed)return `🧠 *Quiz do grupo*\n\n${round.category} • ${quizDifficulty(round.difficulty)}\n\n${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${round.phase==='preparing'?6:Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Só o primeiro voto conta.\n🏆 Acertos: ${quizPoints(round.difficulty)}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/2))}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/4))}… (mínimo 1). Erro base: −${quizPenalty(round.difficulty)} pts.\n🔒 Resposta e pontuação só após o prazo.`;
+    if(round.timed)return `🧠 *Quiz do grupo*\n\n${round.category} • ${quizDifficulty(round.difficulty)}\n\n${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${round.phase==='preparing'?10:Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Só o primeiro voto conta.\n🏆 Acertos: ${quizPoints(round.difficulty)}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/2))}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/4))}… (mínimo 1). Erro base: −${quizPenalty(round.difficulty)} pts.\n🔒 Resposta e pontuação só após o prazo.`;
     return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${quizDifficulty(round.difficulty)}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos • Erro base: −${quizPenalty(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
 }
 // Limite diário por pessoa e grupo: 5 no Ferro e +1 por elo acima. Renova à meia-noite de Brasília.
@@ -121,7 +121,7 @@ export async function grantQuizUses(group,actors,amount,now=Date.now(),{grantor,
     });
 }
 export const quizPollOptions=round=>round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`.slice(0,100));
-export const quizPollName=round=>round?.timed?'⏳ Vote em 6 segundos • Só o primeiro voto conta':'🗳️ Escolha sua resposta';
+export const quizPollName=round=>round?.timed?'⏳ Vote em 10 segundos • Só o primeiro voto conta':'🗳️ Escolha sua resposta';
 export const formatPollIntro=round=>`🧠 ${round.text}`;
 // Liga a enquete enviada à rodada; só vale se a mesma rodada ainda estiver aberta.
 export async function attachQuizPoll(group,roundId,pollId,options){

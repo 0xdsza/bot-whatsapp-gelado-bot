@@ -20,7 +20,7 @@ test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{rec
 test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async()=>{
     const group='poll@g.us';await run('!quiz','111',group);
     const poll=polls.at(-1);const r=await round(group);
-    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.match(poll.name,/6 segundos/);
+    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.match(poll.name,/10 segundos/);
     assert.equal(sent.at(-1).text,`🧠 ${r.text}`);
     assert.ok(poll.at-sent.at(-1).at>=2990,'enquete espera 3 segundos após a pergunta');
     assert.deepEqual(r.poll,{id:poll.id,options:poll.values});

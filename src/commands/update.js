@@ -3,7 +3,7 @@ import { sendReply } from '../services/evolutionApi.js';
 // Notas da atualização mais recente, exibidas por !update / !novidades.
 export const updateNotes = `📢 *Notas da atualização • 04/12/2026*
 
-⏱️ *Quiz em 6 segundos*
+⏱️ *Quiz em 10 segundos*
 • Prazo começa após o envio da enquete. Só o primeiro voto conta.
 • Resultado só no fim: primeiro acerto ganha o valor cheio, depois metade sucessiva, com mínimo de 1 ponto.
 • Erros têm desconto extra pela precisão anterior: abaixo de 55% +1; em 45% +2; em 35% +3, e assim por diante.

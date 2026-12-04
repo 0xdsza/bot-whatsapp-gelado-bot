@@ -4,7 +4,7 @@ import {recordQuizAttempt,awardQuizPoints,penalizeQuizPoints,explanationText} fr
 import {quizPoints,eloFor} from './quizScoring.js';
 import {serialWork} from './storage.js';
 
-export const QUIZ_WINDOW_MS=6000;
+export const QUIZ_WINDOW_MS=10000;
 let scheduler;
 const timers=new Map();
 export function installQuizScheduler(callback){scheduler=callback;}
@@ -28,7 +28,7 @@ export async function activateTimedQuiz(group,roundId,poll,now=Date.now()){
 export function collectTimedAnswer(round,message,answer,now=Date.now(),g){
     if(round.phase!=='collecting')throw new InputError('⏳ Aguarde o envio da enquete para responder.');
     const at=Number.isFinite(message.receivedAt)&&message.receivedAt<=now?message.receivedAt:now;
-    if(at<round.openedAt||at>=round.expiresAt)throw new InputError('⏰ Os 6 segundos desta rodada já terminaram.');
+    if(at<round.openedAt||at>=round.expiresAt)throw new InputError('⏰ Os 10 segundos desta rodada já terminaram.');
     const actor=messageActor(message),identity=messageIdentity(message),key=identity.phone?`${identity.phone}@s.whatsapp.net`:actor;
     if(Object.hasOwn(round.attempts,key))throw new InputError('Você já respondeu esta pergunta. Só o primeiro voto conta.');
     round.attempts[key]=answer;
@@ -40,7 +40,7 @@ export function collectTimedAnswer(round,message,answer,now=Date.now(),g){
 export const timedAward=(base,place)=>Math.max(1,Math.floor(base/2**place));
 export function formatTimedResult(round){
     const correct=round.results.filter(r=>r.correct),wrong=round.results.filter(r=>!r.correct);
-    return `🏁 *RESULTADO DO QUIZ*\n━━━━━━━━━━━━━━━━━━\n\n✅ *Resposta:* ${'ABCD'[round.answer]}) ${round.options[round.answer]}\n💡 ${explanationText(round)}\n\n🏆 *QUEM ACERTOU*\n${correct.length?correct.map((r,i)=>`${['🥇','🥈','🥉'][i]||'✅'} ${r.name} — *+${r.awarded}* pts${r.promoted?' • ⬆️ '+r.elo:''}`).join('\n'):'Ninguém acertou nesta rodada.'}\n\n${wrong.length?'❌ *QUEM ERROU*\n'+wrong.map(r=>`▫️ ${r.name} — −${r.lost} pts`).join('\n')+'\n\n':''}⏱️ ${round.results.length} resposta(s) válida(s) em 6 segundos.\n📌 Só o primeiro voto conta; prêmio pela ordem de chegada ao bot.\n🎮 !quiz para a próxima • !quiz ranking • !quiz resultado`;
+    return `🏁 *RESULTADO DO QUIZ*\n━━━━━━━━━━━━━━━━━━\n\n✅ *Resposta:* ${'ABCD'[round.answer]}) ${round.options[round.answer]}\n💡 ${explanationText(round)}\n\n🏆 *QUEM ACERTOU*\n${correct.length?correct.map((r,i)=>`${['🥇','🥈','🥉'][i]||'✅'} ${r.name} — *+${r.awarded}* pts${r.promoted?' • ⬆️ '+r.elo:''}`).join('\n'):'Ninguém acertou nesta rodada.'}\n\n${wrong.length?'❌ *QUEM ERROU*\n'+wrong.map(r=>`▫️ ${r.name} — −${r.lost} pts`).join('\n')+'\n\n':''}⏱️ ${round.results.length} resposta(s) válida(s) em 10 segundos.\n📌 Só o primeiro voto conta; prêmio pela ordem de chegada ao bot.\n🎮 !quiz para a próxima • !quiz ranking • !quiz resultado`;
 }
 export function resultParts(text){
     const parts=[];let part='';

@@ -16,18 +16,18 @@ const m=(user='111',group='timed@g.us')=>({key:{id:crypto.randomUUID(),remoteJid
 const state=async group=>(await communityStore.read()).groups[group];
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 
-test('6 segundos começam após a enquete; antes disso não aceita nem revela respostas',async()=>{
+test('10 segundos começam após a enquete; antes disso não aceita nem revela respostas',async()=>{
     const group='clock@g.us',message=m('111',group);
     const {round}=await community.startQuiz(message,now,undefined,{timed:true});
     await assert.rejects(community.answerQuiz(message,'A',now+10),/Aguarde/);
     await timed.activateTimedQuiz(group,round.id,{id:'poll',options:community.quizPollOptions(round)},now+3000);
-    let r=(await state(group)).round;assert.equal(r.expiresAt,now+9000);
+    let r=(await state(group)).round;assert.equal(r.expiresAt,now+13000);
     assert.equal(await timed.activateTimedQuiz(group,round.id,null,now+5000),false,'repetir confirmação não estende prazo');
-    await community.answerQuiz(message,'ABCD'[r.answer],now+8999);
+    await community.answerQuiz(message,'ABCD'[r.answer],now+12999);
     assert.deepEqual((await state(group)).scores,{});
-    await assert.rejects(community.answerQuiz(m('222',group),'A',now+9000),/6 segundos/);
-    assert.equal(await timed.settleTimedQuiz(group,now+8999),null);
-    r=await timed.settleTimedQuiz(group,now+9000);assert.equal(r.results.length,1);
+    await assert.rejects(community.answerQuiz(m('222',group),'A',now+13000),/10 segundos/);
+    assert.equal(await timed.settleTimedQuiz(group,now+12999),null);
+    r=await timed.settleTimedQuiz(group,now+13000);assert.equal(r.results.length,1);
     assert.equal(r.results[0].awarded,[4,6,8].find(n=>n===r.results[0].awarded));
 });
 
@@ -40,12 +40,12 @@ test('todos os acertos recebem metade sucessiva e erro usa precisão anterior; s
     await community.answerQuiz(m('999',group),'ABCD'[(round.answer+1)%4],now+200);
     await communityStore.update(s=>{const stats=s.groups[group].stats['999@s.whatsapp.net'];stats.attempts=100;stats.correct=100;});
     await assert.rejects(community.answerQuiz(m('999',group),'ABCD'[round.answer],now+300),/primeiro voto/);
-    const result=await timed.settleTimedQuiz(group,now+6000);
+    const result=await timed.settleTimedQuiz(group,now+10000);
     assert.deepEqual(result.results.filter(r=>r.correct).map(r=>r.awarded),[8,4,2,1,1]);
     const wrong=result.results.find(r=>!r.correct);assert.equal(wrong.lost,5);assert.equal(wrong.accuracyExtra,2);assert.equal(wrong.points,95);
-    assert.equal(await timed.settleTimedQuiz(group,now+6001),null);
+    assert.equal(await timed.settleTimedQuiz(group,now+10001),null);
     const scores=(await state(group)).scores;
-    const child=spawnSync(process.execPath,['--input-type=module','-e',`import {settleTimedQuiz} from './src/services/timedQuizService.js';console.log(await settleTimedQuiz('${group}',${now+9000}));`],{env:process.env,encoding:'utf8'});
+    const child=spawnSync(process.execPath,['--input-type=module','-e',`import {settleTimedQuiz} from './src/services/timedQuizService.js';console.log(await settleTimedQuiz('${group}',${now+13000}));`],{env:process.env,encoding:'utf8'});
     assert.equal(child.status,0);assert.match(child.stdout,/null/);assert.deepEqual((await state(group)).scores,scores);
 });
 
@@ -65,8 +65,8 @@ test('resultado é enviado uma vez, com recuperação e respeito à pausa',async
     const {round}=await community.startQuiz(m('111',group),now,undefined,{timed:true});await timed.activateTimedQuiz(group,round.id,null,now);
     await community.answerQuiz(m('111',group),'ABCD'[round.answer],now+10);
     await ops.updateGroup(group,{enabled:false,disabledCommands:[]});let count=0;
-    const send=async(_i,g)=>{if(g===group)count++;};await community.runCommunityTimers({now:now+6000,send});assert.equal(count,0);
-    await ops.updateGroup(group,{enabled:true,disabledCommands:[]});await community.runCommunityTimers({now:now+7000,send});await community.runCommunityTimers({now:now+8000,send});assert.equal(count,1);
+    const send=async(_i,g)=>{if(g===group)count++;};await community.runCommunityTimers({now:now+10000,send});assert.equal(count,0);
+    await ops.updateGroup(group,{enabled:true,disabledCommands:[]});await community.runCommunityTimers({now:now+11000,send});await community.runCommunityTimers({now:now+12000,send});assert.equal(count,1);
     assert.equal((await state(group)).round.resultDelivery,'sent');
 });
 
@@ -76,22 +76,22 @@ test('penalidade por precisão respeita limites, primeira tentativa e degraus de
     assert.equal(accuracyPenalty(25,100),4);assert.equal(accuracyPenalty(0,100),6);
 });
 
-test('temporizador agenda o fechamento aos 6 segundos, sem esperar o intervalo periódico',async t=>{
+test('temporizador agenda o fechamento aos 10 segundos, sem esperar o intervalo periódico',async t=>{
     t.mock.timers.enable({apis:['Date','setTimeout'],now});
     let calls=0;timed.installQuizScheduler(async()=>{calls++;});
     try{
         const group='timer@g.us';const {round}=await community.startQuiz(m('111',group),now,undefined,{timed:true});
         await timed.activateTimedQuiz(group,round.id,null,now);
-        t.mock.timers.tick(5999);await new Promise(setImmediate);assert.equal(calls,0);
+        t.mock.timers.tick(9999);await new Promise(setImmediate);assert.equal(calls,0);
         t.mock.timers.tick(1);await new Promise(setImmediate);assert.equal(calls,1);
     }finally{timed.installQuizScheduler(undefined);t.mock.timers.reset();}
 });
 
 test('envio interrompido fica incerto e não repete pontuação nem anúncio após reinício',async()=>{
     const group='uncertain@g.us';const {round}=await community.startQuiz(m('111',group),now,undefined,{timed:true});await timed.activateTimedQuiz(group,round.id,null,now);
-    await community.answerQuiz(m('111',group),'ABCD'[round.answer],now+1);await timed.settleTimedQuiz(group,now+6000);
+    await community.answerQuiz(m('111',group),'ABCD'[round.answer],now+1);await timed.settleTimedQuiz(group,now+10000);
     await timed.claimTimedResult(group,round.id);assert.equal(await timed.recoverTimedQuizzes(),1);
-    let sends=0;await community.runCommunityTimers({now:now+7000,send:async(_i,g)=>{if(g===group)sends++;}});
+    let sends=0;await community.runCommunityTimers({now:now+11000,send:async(_i,g)=>{if(g===group)sends++;}});
     assert.equal(sends,0);assert.equal((await state(group)).round.resultDelivery,'uncertain');
     assert.ok((await state(group)).lastQuizResult.text.includes('QUEM ACERTOU'));
 });
