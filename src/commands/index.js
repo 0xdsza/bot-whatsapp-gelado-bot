@@ -14,6 +14,7 @@ import sonhoCommand from './sonho.js';
 import achievementsCommand from './achievements.js';
 import configCommand from './config.js';
 import adminCommand from './admin.js';
+import zerarCommand from './zerar.js';
 import {bindAchievementIdentity} from '../services/achievementService.js';
 import caraoucoroaCommand from './caraoucoroa.js';
 import chatCommand from './chat.js';
@@ -62,6 +63,7 @@ import { getCustomCommand } from '../services/customCommandService.js';
 export const commands = {
     missoes:achievementsCommand,conquistas:achievementsCommand,titulo:achievementsCommand,config:configCommand,
     admin:adminCommand,
+    zerar:zerarCommand,
     jogosquiz:quizGamesHelpCommand,
     pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,unban:banCommand,
     revisao:reviewCommand,desafio:challengeCommand,temporada:seasonCommand,album:albumCommand,trocar:tradeCommand,

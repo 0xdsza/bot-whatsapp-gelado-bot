@@ -1,5 +1,13 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
+`!zerar` é exclusivo do superadmin: renova a cota diária de quiz de todas as
+pessoas apenas no grupo atual, incluindo consumos da cota em jogos. Preserva
+extras ainda disponíveis, vínculos de identidade, pontos, elo, ranking, missões,
+rodada em andamento e o orçamento global de 50 usos distribuíveis do admin.
+Não devolve extras já gastos nem recupera dias anteriores. Funciona mesmo com
+o grupo pausado. Repetir a mesma mensagem não renova novamente os usos feitos
+depois do primeiro reset; uma nova mensagem `!zerar` executa uma nova renovação.
+
 ### Quiz de 10 segundos e acervo de 1.260 perguntas (04/12/2026)
 
 O `!quiz` normal agora prepara a pergunta e abre uma janela de dez segundos
