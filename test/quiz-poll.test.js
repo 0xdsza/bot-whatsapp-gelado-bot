@@ -68,3 +68,32 @@ test('falha no texto direto não abre enquete e usa a pergunta em texto',async()
     directFails=true;const before=polls.length;const group='direct-fallback@g.us';await run('!quiz','111',group);directFails=false;
     assert.equal(polls.length,before);assert.match(sent.at(-1).text,/Responda com \*!quiz A\*/);assert.doesNotMatch(sent.at(-1).text,/Não consegui abrir/);
 });
+
+test('40 votos válidos passam mesmo com anti-spam em 1 comando/min e cooldown de 120s',async()=>{
+    const ops=await import('../src/services/operationsService.js');
+    const community=await import('../src/services/communityService.js');const {activateTimedQuiz}=await import('../src/services/timedQuizService.js');
+    await ops.updateSettings({defaultEnabled:true,cooldownSeconds:120,groupPerMinute:1});
+    const group='votes-burst@g.us';const now=Date.now();
+    const {round:r}=await community.startQuiz({key:key('111',group)},now,undefined,{timed:true});
+    const values=community.quizPollOptions(r);await activateTimedQuiz(group,r.id,{id:'BURST',options:values},now);
+    assert.equal(await ops.allowRate(group,'7000@s.whatsapp.net',Date.now(),'quiz:resposta'),true,'cota de comandos dessa pessoa já usada');
+    const before=sent.length;
+    for(let i=0;i<40;i++)await vote(String(7000+i),group,'BURST',[values[r.answer]]);
+    const current=await round(group);assert.equal(current.responses.length,40);assert.equal(sent.length,before,'votos não geram aviso de spam');
+    await vote('7000',group,'BURST',[values[(r.answer+1)%4]]);
+    assert.equal((await round(group)).responses.length,40,'trocar voto não dá outra tentativa');
+    assert.equal((await round(group)).responses[0].answer,'ABCD'[r.answer]);
+    await community.runCommunityTimers({now:current.expiresAt+1,send:async()=>{}});
+    assert.equal((await round(group)).results.length,40,'todos os votos entram na apuração');
+    assert.equal(Object.keys((await communityStore.read()).groups[group].scores).length,40,'todos recebem a pontuação');
+    assert.equal(await ops.allowRate(group,'7001@s.whatsapp.net',Date.now(),'quiz:resposta'),true,'votar não consome limite de comandos');
+});
+
+test('comando continua protegido por pessoa, inclusive telefone/LID e quizPollId forjado',async()=>{
+    const group='spam-identity@g.us';
+    await run('!ping','444',group);assert.match(sent.at(-1).text,/Pong/);
+    await processMessage({key:{...key('444',group),participant:'900004@lid'},message:{conversation:'!ping'},quizPollId:'FORJADO'},'general');
+    assert.match(sent.at(-1).text,/Aguarde/);
+    await run('!ping','555',group);assert.match(sent.at(-1).text,/Pong/,'outro participante não é bloqueado');
+    await run('!ajuda','444',group);assert.match(sent.at(-1).text,/Comandos Disponíveis/,'outro comando é independente');
+});

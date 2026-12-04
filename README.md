@@ -1,5 +1,12 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
+O anti-spam é individual por pessoa e comando: repetir um comando pode bloquear
+somente aquela pessoa naquele comando. Não há bloqueio por volume total do grupo.
+Votos de resposta em enquetes de quiz reconhecidas não entram no anti-spam;
+continuam sujeitos a prazo, ban, permissões e uma tentativa por rodada. Botões de
+menu que abrem comandos continuam protegidos contra repetição. O limite por minuto
+do painel/`!config limite` aplica-se agora a repetições da mesma pessoa/comando.
+
 `!zerar` é exclusivo do superadmin: renova a cota diária de quiz de todas as
 pessoas apenas no grupo atual, incluindo consumos da cota em jogos. Preserva
 extras ainda disponíveis, vínculos de identidade, pontos, elo, ranking, missões,
@@ -105,7 +112,7 @@ Isso não altera as regras de pontuação, sorteio ou validação dos jogos.
 - `!config`: administrador real do grupo ou dono pode consultar as opções,
   usar `!config comandos`, `!config ativar NOME`, `!config desativar NOME`,
   `!config intervalo 10` (1–120 segundos por pessoa/comando) e `!config limite 30`
-  (1–100 comandos/minuto). `!config intervalo padrao` e `!config limite padrao`
+  (1–100 repetições/min por pessoa e comando). `!config intervalo padrao` e `!config limite padrao`
   voltam aos limites globais do painel. Alterações são atômicas e afetam só o
   grupo atual. Comandos do dono, ajuda, config e cancelamento são protegidos.
   Pausar/retomar e banir continuam exclusivos do dono; um grupo pausado precisa
@@ -267,7 +274,7 @@ consultar novamente, sem inventar resultados. Testes: `node --test test/sports.t
 Painel: `https://5.252.54.231:43867/admin/`. Senha fixa definida em `src/config.js`,
 conforme configuração do dono; sessão de oito horas em cookie HttpOnly, Secure em produção e SameSite.
 O painel permite sincronizar os grupos, pausar cada grupo, escolher seus comandos,
-configurar intervalo por pessoa e comando (padrão 5 s) e teto por grupo (20/min),
+configurar intervalo por pessoa e comando (padrão 5 s) e limite por pessoa/comando (20/min),
 criar/cancelar agendamentos e consultar erros e cópias de segurança.
 Desative “Ativar automaticamente grupos novos” para aprovar novos grupos manualmente.
 Grupos já existentes mantêm suas opções.

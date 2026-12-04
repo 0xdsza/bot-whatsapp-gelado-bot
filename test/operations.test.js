@@ -33,12 +33,14 @@ test('deduplicação persiste e diferencia grupos',async()=>{
     assert.equal(child.stdout.trim(),'false');
     assert.equal(await ops.claimIncoming('general',{...message,key:{...message.key,remoteJid:'other@g.us'}}),true);
 });
-test('limite por usuário e grupo inclui dono',async()=>{
+test('limite por pessoa inclui dono, sem bloquear outras pessoas',async()=>{
     await ops.updateSettings({defaultEnabled:true,cooldownSeconds:5,groupPerMinute:2});
     assert.equal(await ops.allowRate(group,'owner',10000),true);
     assert.equal(await ops.allowRate(group,'owner',11000),false);
     assert.equal(await ops.allowRate(group,'other',12000),true);
-    assert.equal(await ops.allowRate(group,'third',18000),false);
+    assert.equal(await ops.allowRate(group,'third',18000),true);
+    assert.equal(await ops.allowRate(group,'owner',16000),true);
+    assert.equal(await ops.allowRate(group,'owner',22000),false);
 });
 test('jogador campeão não vira dono e owner commands bloqueiam sem consulta',async()=>{
     assert.equal(perms.isOwner(message),false);
@@ -79,15 +81,16 @@ test('interrupção durante envio não dispara duplicação após reiniciar',asy
     assert.equal((await cron.listSchedules()).find(j=>j.id==='interrupted').status,'uncertain');
     await cron.runDueJobs({sendText:async()=>assert.fail('envio incerto foi repetido'),now:Date.now()+60000});
 });
-test('comandos diferentes são permitidos em sequência; repetição e teto do grupo continuam limitados',async()=>{
+test('comandos diferentes e outras pessoas são independentes; repetição da mesma pessoa é limitada',async()=>{
     await ops.updateSettings({defaultEnabled:true,cooldownSeconds:5,groupPerMinute:3});
     assert.equal(await ops.allowRate('sequence@g.us','owner',10000,'ping'),true);
     assert.equal(await ops.allowRate('sequence@g.us','owner',11000,'ajuda'),true);
     assert.equal(await ops.allowRate('sequence@g.us','owner',12000,'ajuda'),false);
     assert.equal(await ops.allowRate('sequence@g.us','owner',13000,'gato'),true);
-    assert.equal(await ops.allowRate('sequence@g.us','other',14000,'ping'),false);
+    assert.equal(await ops.allowRate('sequence@g.us','other',14000,'ping'),true);
     assert.equal(ops.shouldWarnRate('sequence@g.us',15000),true);
     assert.equal(ops.shouldWarnRate('sequence@g.us',16000),false);
+    assert.equal(ops.shouldWarnRate('sequence@g.us',16000,'other'),true);
 });
 test('ações de revisão, desafio e trocas têm chaves independentes para responder sem esperar o início',async()=>{
     const {commandRateKey}=await import('../src/services/operationsService.js');

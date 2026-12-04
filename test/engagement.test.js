@@ -109,7 +109,9 @@ test('config atualiza só o grupo atual, preserva concorrência e limites do pai
     assert.equal(await ops.allowRate(group,'a',10000,'ping'),true);
     assert.equal(await ops.allowRate(group,'a',16000,'ping'),false);
     assert.equal(await ops.allowRate(group,'b',17000,'ping'),true);
-    assert.equal(await ops.allowRate(group,'c',18000,'ping'),false);
+    assert.equal(await ops.allowRate(group,'c',18000,'ping'),true);
+    assert.equal(await ops.allowRate(group,'a',20000,'ping'),true);
+    assert.equal(await ops.allowRate(group,'a',30000,'ping'),false);
     assert.equal(await ops.allowRate(other,'a',10000,'ping'),true);
     assert.equal(await ops.allowRate(other,'a',16000,'ping'),true);
     await ops.updateGroup(group,{enabled:true,disabledCommands:['chat']});

@@ -1,6 +1,6 @@
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from './services/moderationService.js';
 import {isOwner,isQuizAdmin,botControlCommands} from './services/permissions.js';
-import {prepareMessageIdentity} from './services/messageIdentityService.js';
+import {prepareMessageIdentity,messageIdentity} from './services/messageIdentityService.js';
 import {recordCommandActivity} from './services/activityService.js';
 import express from 'express';
 import { startGoalMonitor } from './services/goalService.js';
@@ -232,6 +232,7 @@ export async function processMessage(message, instance) {
     if (!remoteJid?.endsWith('@g.us')) return;
     // Voto nas enquetes do quiz vira o comando equivalente e segue o mesmo caminho de um comando digitado.
     const pollUpdate=unwrapMessageContent(message.message).pollUpdateMessage;
+    let verifiedPollAnswer=false;
     if (pollUpdate) {
         const vote=await quizPollVote(remoteJid,pollUpdate,message.receivedAt||Date.now());
         if (!vote) return;
@@ -239,6 +240,7 @@ export async function processMessage(message, instance) {
         if (vote.starPicker && !isOwner(message)) { try { await prepareMessageIdentity(message, instance); } catch {} if (!isOwner(message)) return; }
         message.message={conversation:`!${vote.command}`};
         message.quizPollId=vote.pollId;
+        verifiedPollAnswer=!!vote.letter;
     }
     const contentNode=unwrapMessageContent(message.message);
     const incomingText=getMessageText(contentNode).trim();
@@ -274,10 +276,12 @@ export async function processMessage(message, instance) {
     }
     const content=getMessageText(message.message).trim();
     const command=content.startsWith('!')?content.slice(1).trim().split(/\s+/)[0].toLowerCase():null;
+    const identity=messageIdentity(message);
+    const rateActor=identity.phone?`${identity.phone}@s.whatsapp.net`:actorId(message);
     if (command && !administrativeOverride && !(await groupAllows(remoteJid,command))) {await trace('comando desativado no grupo');return;}
-    if (command && !administrativeOverride && !(await allowRate(remoteJid,actorId(message),Date.now(),commandRateKey(command,content.slice(1).trim().split(/\s+/).slice(1))))) {
-        await trace(actorId(message)?'limite de comandos':'remetente não identificado');
-        if (actorId(message) && shouldWarnRate(remoteJid)) await sendReply(instance,remoteJid,'⏳ Muitos comandos em sequência. Aguarde alguns segundos e tente novamente.',message.key.id);
+    if (command && !verifiedPollAnswer && !administrativeOverride && !(await allowRate(remoteJid,rateActor,Date.now(),commandRateKey(command,content.slice(1).trim().split(/\s+/).slice(1))))) {
+        await trace(rateActor?'limite de comandos':'remetente não identificado');
+        if (rateActor && shouldWarnRate(remoteJid,Date.now(),rateActor)) await sendReply(instance,remoteJid,'⏳ Você repetiu este comando muitas vezes. Aguarde um pouco para usá-lo novamente.',message.key.id);
         return;
     }
     if (!(await claimIncoming(instance,message))) {await trace('mensagem duplicada');return;}

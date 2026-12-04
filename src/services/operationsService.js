@@ -66,23 +66,26 @@ export async function claimIncoming(instance, message) {
     });
 }
 const userTimes = new Map();
-const groupTimes = new Map();
+const commandTimes = new Map();
 export async function allowRate(group, actor, now = Date.now(), command = '') {
     if (!actor) return false;
     const settings = effectiveGroupLimits(await store.read(),group);
     const key = `${group}:${actor}:${command}`;
-    const recent = (groupTimes.get(group) || []).filter(t => t > now - 60000);
+    // Limites isolados por pessoa e comando: a atividade dos demais não interfere.
+    // groupPerMinute é o nome legado do campo persistido, mantido para compatibilidade.
+    const recent = (commandTimes.get(key) || []).filter(t => t > now - 60000);
     if ((userTimes.get(key) ?? -Infinity) + (command.endsWith(':resposta')?Math.min(settings.cooldownSeconds,1):settings.cooldownSeconds) * 1000 > now || recent.length >= settings.groupPerMinute) return false;
-    userTimes.set(key, now); groupTimes.set(group, [...recent, now]);
+    userTimes.set(key, now); commandTimes.set(key, [...recent, now]);
     if (userTimes.size > 5000) for (const [id,at] of userTimes) if (at < now - 120000) userTimes.delete(id);
-    if (groupTimes.size > 1000) for (const [id,times] of groupTimes) if (!times.some(at => at > now-60000)) groupTimes.delete(id);
+    if (commandTimes.size > 5000) for (const [id,times] of commandTimes) if (!times.some(at => at > now-60000)) commandTimes.delete(id);
     return true;
 }
 
 const rateWarnings = new Map();
-export function shouldWarnRate(group, now = Date.now()) {
-    if ((rateWarnings.get(group) ?? -Infinity) + 15000 > now) return false;
-    rateWarnings.set(group, now);
+export function shouldWarnRate(group, now = Date.now(), actor = '') {
+    const key=`${group}:${actor}`;
+    if ((rateWarnings.get(key) ?? -Infinity) + 15000 > now) return false;
+    rateWarnings.set(key, now);
     if (rateWarnings.size > 1000) for (const [id,at] of rateWarnings) if (at < now-60000) rateWarnings.delete(id);
     return true;
 }
