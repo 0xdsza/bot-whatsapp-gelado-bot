@@ -1,5 +1,8 @@
 import {eloFor} from './quizScoring.js';
 import {quizExtraKey,quizExtras,InputError} from './communityStore.js';
+import {messageActor} from './communityStore.js';
+import {messageIdentity} from './messageIdentityService.js';
+import {quizActorPolicy} from './quizAccessService.js';
 
 // Chamadores fazem toda leitura/alteração dentro de communityStore.update.
 export function bindQuizWallet(g,actors){
@@ -19,12 +22,21 @@ export function quizWallet(g,actor){
     const aliases=[actor,key,...Object.keys(d?.extraAliases||{}).filter(a=>d.extraAliases[a]===key)];
     const elo=eloFor(Math.max(0,...aliases.map(a=>g.scores[a]?.points||0)));
     const used=d?.counts?.[key]||0,spent=d?.gameSpent?.[key]||0;
-    const normal=Math.max(0,elo.dailyLimit-used-spent),extras=quizExtras(d,actor);
-    return {key,elo,used,spent,normal,extras,available:normal+extras};
+    const {unlimited,bonus}=quizActorPolicy(aliases),dailyLimit=elo.dailyLimit+bonus;
+    const normal=Math.max(0,dailyLimit-used-spent),extras=quizExtras(d,actor);
+    const available=unlimited?Infinity:bonus?Math.min(normal+extras,Math.max(0,dailyLimit-used)):normal+extras;
+    return {key,elo,used,spent,normal,extras,available,unlimited,bonus,dailyLimit};
 }
+export function bindMessageQuizWallet(g,message) {
+    const identity=messageIdentity(message),actor=messageActor(message);
+    const actors=identity.phone?[`${identity.phone}@s.whatsapp.net`,...(identity.enriched&&identity.matched?identity.jids||[]:[]),actor]:[actor];
+    return bindQuizWallet(g,[...new Set(actors)]);
+}
+export const quizBalanceText=wallet=>wallet.unlimited?'ilimitado':String(wallet.available);
 export function debitQuizUses(g,actor,amount){
     const w=quizWallet(g,actor),d=g.quizDaily;
     if(!Number.isSafeInteger(amount)||amount<1||w.available<amount)throw new InputError(`Saldo insuficiente: ${w.available} uso(s) de quiz disponível(is).`);
+    if(w.unlimited)return;
     const extraDebit=Math.min(w.extras,amount);d.extras ||= {};d.gameSpent ||= {};
     d.extras[w.key]=w.extras-extraDebit;d.gameSpent[w.key]=(d.gameSpent[w.key]||0)+amount-extraDebit;
 }

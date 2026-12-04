@@ -5,6 +5,7 @@ import {ELO_TIERS,BASE_DAILY_QUIZZES,eloDivisions,quizPoints,quizPenalty} from '
 import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
 import { recordEvent } from '../services/operationsService.js';
 import { isOwner,isGroupAdmin } from '../services/permissions.js';
+import {canGrantQuiz} from '../services/quizAccessService.js';
 import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
 import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,grantQuizUses,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT,QUIZ_MENU_RANKING } from '../services/communityService.js';
 const reply=(message,instance,text)=>sendReply(instance,message.key.remoteJid,text,message.key.id);
@@ -52,14 +53,17 @@ export const quizCommand=safe(async(message,instance,args)=>{
     const action=args[0]?.toLowerCase();
     if(action==='dar'){
         if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
-        if(!isOwner(message))throw new InputError('🔒 Apenas o superadmin do bot pode dar usos extras de quiz.');
+        if(!canGrantQuiz(message))throw new InputError('🔒 Apenas o superadmin ou um admin de quiz cadastrado pode dar usos extras.');
+        if(!isOwner(message)&&!message.key.id)throw new InputError('Mensagem sem identificador. Tente novamente.');
         const mentions=messageMentions(message);
-        if(mentions.length!==1||args.length!==3||!/^\d+$/.test(args[2]||'')||Number(args[2])<1||Number(args[2])>100)throw new InputError('Use !quiz dar @pessoa 5. Mencione uma pessoa e informe de 1 a 100 usos extras.');
+        const maximum=isOwner(message)?Number.MAX_SAFE_INTEGER:5;
+        if(mentions.length!==1||args.length!==3||!/^\d+$/.test(args[2]||'')||!Number.isSafeInteger(Number(args[2]))||Number(args[2])<1||Number(args[2])>maximum)throw new InputError(isOwner(message)?'Use !quiz dar @pessoa QUANTIDADE. Mencione uma pessoa e informe um inteiro positivo.':'Use !quiz dar @pessoa 5. Você pode dar de 1 a 5 usos, até 3 vezes ao dia.');
         let target;
         try{target=await resolveGroupIdentity(message.key.remoteJid,mentions[0],instance,{refresh:true});}
         catch{throw new InputError('Não consegui conferir o contato. Tente novamente.');}
+        if(!target.matched)throw new InputError('A pessoa mencionada precisa estar neste grupo.');
         const actors=[`${target.phone}@s.whatsapp.net`,...target.aliases.filter(id=>id!==target.phone).map(id=>`${id}@lid`)];
-        const remaining=await grantQuizUses(message.key.remoteJid,actors,Number(args[2]));
+        const remaining=await grantQuizUses(message.key.remoteJid,actors,Number(args[2]),Date.now(),{grantor:message,requestId:`${instance}:${message.key.remoteJid}:${message.key.id}`});
         await sendMessage(instance,message.key.remoteJid,`✅ @${target.phone} recebeu ${Number(args[2])} usos extras de !quiz.\nSaldo extra: ${remaining}. Válido neste grupo até meia-noite de Brasília.`,[`${target.phone}@s.whatsapp.net`]);return;
     }
     if(action==='ranking'){

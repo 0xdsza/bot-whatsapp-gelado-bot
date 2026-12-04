@@ -1,4 +1,7 @@
-import {quizWallet,bindQuizWallet} from './quizWalletService.js';
+import {quizWallet,bindQuizWallet,bindMessageQuizWallet} from './quizWalletService.js';
+import {canGrantQuiz,isQuizAdmin} from './quizAccessService.js';
+import {isOwner} from './permissions.js';
+import {messageIdentity} from './messageIdentityService.js';
 import {quizDifficulty,quizPoints,quizPenalty,eloFor} from './quizScoring.js';
 import {brazilDay,quizFilter,selectLearningQuestion,buildQuestion,recordQuizAttempt,awardQuizPoints,penalizeQuizPoints,explanationText,runLearningTimers} from './learningService.js';
 import { randomInt, randomUUID } from 'node:crypto';
@@ -67,8 +70,10 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false}
         if(g.round?.status==='open'&&g.round.expiresAt>now)return {round:g.round,existing:true};
         const actor=messageActor(message),today=brazilDay(now);
         if(g.quizDaily?.date!==today)g.quizDaily={date:today,counts:{}};
+        bindMessageQuizWallet(g,message);
         const wallet=quizWallet(g,actor),elo=wallet.elo,used=wallet.used;
-        if(!unlimited&&wallet.available<1)throw new InputError(`🚫 Você já abriu ${used} de ${elo.dailyLimit} quizzes hoje (${elo.label}).\nO limite renova à meia-noite. Cada elo acima dá +1 quiz por dia.`);
+        unlimited ||= wallet.unlimited;
+        if(!unlimited&&wallet.available<1)throw new InputError(`🚫 Você já abriu ${used} de ${wallet.dailyLimit} quizzes hoje (${elo.label}${wallet.bonus?' + 10 do admin':''}).\nO limite renova à meia-noite. Cada elo acima dá +1 quiz por dia.`);
         const previous=g.quizFilter||{};
         const filter=options?quizFilter({theme:options.theme===undefined?previous.category:options.theme||undefined,difficulty:options.difficulty===undefined?previous.difficulty:options.difficulty||undefined}):previous;
         const question=selectLearningQuestion(g.recent,g.round?.category,filter);
@@ -80,16 +85,31 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false}
         return {round:g.round,existing:false};
     });
 }
-export async function grantQuizUses(group,actors,amount,now=Date.now()){
-    if(!Number.isSafeInteger(amount)||amount<1||amount>100)throw new InputError('Informe de 1 a 100 usos. Exemplo: !quiz dar @pessoa 5');
+export async function grantQuizUses(group,actors,amount,now=Date.now(),{grantor,requestId}={}){
+    const owner=grantor&&isOwner(grantor),limited=grantor&&!owner&&isQuizAdmin(grantor);
+    if(grantor&&!canGrantQuiz(grantor))throw new InputError('🔒 Você não tem permissão para dar usos de quiz.');
+    const max=limited?5:owner?Number.MAX_SAFE_INTEGER:100;
+    if(!Number.isSafeInteger(amount)||amount<1||amount>max)throw new InputError(limited?'O admin de quiz pode dar de 1 a 5 usos por concessão.':owner?'Informe uma quantidade inteira positiva de usos.':'Informe de 1 a 100 usos. Exemplo: !quiz dar @pessoa 5');
+    if(limited&&!requestId)throw new InputError('Mensagem sem identificador. Tente novamente.');
     if(!actors.length||actors.some(actor=>!/^\d+@(s\.whatsapp\.net|lid)$/.test(actor)))throw new InputError('Mencione uma pessoa válida.');
     return store.update(s=>{
+        let grants;
+        if(limited){
+            if(s.quizGrants?.date!==brazilDay(now))s.quizGrants={date:brazilDay(now),actors:{}};
+            const phone=messageIdentity(grantor).phone;
+            grants=s.quizGrants.actors[phone] ||= {count:0,receipts:[]};
+            const prior=grants.receipts.find(r=>r.id===requestId);
+            if(prior)return prior.total;
+            if(grants.count>=3)throw new InputError('🚫 Você já fez suas 3 concessões de quiz hoje. Renova à meia-noite de Brasília.');
+        }
         const g=groupState(s,group),today=brazilDay(now);
         if(g.quizDaily?.date!==today)g.quizDaily={date:today,counts:{}};
         const daily=g.quizDaily;
         const total=[...new Set(actors.map(actor=>quizExtraKey(daily,actor)))].reduce((sum,k)=>sum+(daily.extras?.[k]||0),0)+amount;
-        if(total>1000)throw new InputError('O saldo de extras não pode passar de 1000 usos por pessoa.');
+        if(!Number.isSafeInteger(total))throw new InputError('O saldo excede a precisão numérica suportada.');
+        if(!owner&&total>1000)throw new InputError('O saldo de extras não pode passar de 1000 usos por pessoa.');
         const key=bindQuizWallet(g,actors);daily.extras[key]=total;
+        if(grants){grants.count++;grants.receipts.push({id:requestId,total});}
         return total;
     });
 }

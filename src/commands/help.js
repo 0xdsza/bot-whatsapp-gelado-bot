@@ -3,13 +3,14 @@ import {sendReply} from '../services/evolutionApi.js';
 import {listCustomCommands} from '../services/customCommandService.js';
 import {isOwner,isGroupAdmin,ownerCommands,groupAdminCommands} from '../services/permissions.js';
 import {commands} from './index.js';
+import {isQuizAdmin} from '../services/quizAccessService.js';
 
 export const helpCategories = [
     {id:'quiz',label:'🧠 Quiz e estudo',entries:[
         ['quiz','!quiz — pergunta por 60 segundos'],['quiz','!quiz A — responde ou vote na enquete'],
         ['quiz','!quiz temas — assuntos disponíveis'],['quiz','!quiz tema calculo — escolhe um tema'],
         ['quiz','!quiz dificuldade medio — fácil/médio/difícil'],['quiz','!quiz aleatorio — mistura temas e níveis'],
-        ['quiz','!quiz ranking / !quiz elos — ranking e limites'],['revisao','!revisao / !revisao A — treino sem pontos'],
+        ['quiz','!quiz ranking / !quiz elos — ranking e limites'],['quiz','!quiz dar @pessoa 5 — até 5 usos, 3 concessões/dia','quizAdmin'],['revisao','!revisao / !revisao A — treino sem pontos'],
         ['desafio','!desafio @pessoa — disputa de cinco perguntas'],['desafio','!desafio aceitar / A / status / cancelar'],
         ['temporada','!temporada / !temporada historico — ranking mensal']]},
     {id:'jogos',label:'🎮 Jogos e duelos',entries:[
@@ -30,6 +31,7 @@ export const helpCategories = [
         ['album','!album / !album 2 / !album ver ID — sua coleção'],['trocar','!trocar @pessoa SEU_ID ID_DELA — propõe troca'],
         ['trocar','!trocar aceitar ID / !trocar cancelar ID']]},
     {id:'grupo',label:'👥 Grupo e lembretes',entries:[
+        ['admin','!admin — administradores do WhatsApp e responsáveis pelo bot presentes no grupo'],
         ['enquete','!enquete Pergunta | Opção 1 | Opção 2'],['sorteio','!sorteio @pessoa1 @pessoa2 — sorteia um participante'],
         ['aniversario','!aniversario cadastrar 15/08 / lista / remover'],['lembrete','!lembrete 30m beber água — lembrete pessoal'],
         ['lembrete','!lembrete listar / !lembrete cancelar ID']]},
@@ -55,8 +57,8 @@ export const helpCategories = [
     {id:'outros',label:'📌 Outros e personalizados',entries:[['ping','!ping — verifica o bot'],['update','!update — novidades'],['cancelar','!cancelar — abandona configuração em andamento']]}
 ];
 const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
-export function visibleHelpCategories({disabled=[],owner=false,admin=false,custom=[]}={}) {
-    const allowed=(c,role)=>!disabled.includes(c)&&(!ownerCommands.has(c)||owner)&&(!groupAdminCommands.has(c)||admin||owner)&&(role!=='owner'||owner);
+export function visibleHelpCategories({disabled=[],owner=false,admin=false,quizAdmin=false,custom=[]}={}) {
+    const allowed=(c,role)=>!disabled.includes(c)&&(!ownerCommands.has(c)||owner)&&(!groupAdminCommands.has(c)||admin||owner)&&(role!=='owner'||owner)&&(role!=='quizAdmin'||quizAdmin&&!owner);
     return helpCategories.map(category=>({...category,entries:[...category.entries,...(category.id==='outros'?custom.map(c=>[c,`!${c} — personalizado`]):[])].filter(([c,,role])=>allowed(c,role))})).filter(c=>c.entries.length);
 }
 export default async function helpCommand(message,instance,args=[]) {
@@ -64,7 +66,7 @@ export default async function helpCommand(message,instance,args=[]) {
     try { admin=await isGroupAdmin(message,instance); owner=isOwner(message); } catch {}
     const state=await readOperations(),group=state.groups[message.key.remoteJid];
     const custom=(await listCustomCommands()).filter(c=>!Object.hasOwn(commands,c));
-    const categories=visibleHelpCategories({disabled:group?.disabledCommands||[],owner,admin,custom});
+    const categories=visibleHelpCategories({disabled:group?.disabledCommands||[],owner,admin,quizAdmin:isQuizAdmin(message),custom});
     const alias={futebol:'esportes',valorant:'esportes',estudo:'quiz',missoes:'perfil',conquistas:'perfil',colecao:'cartas',sticker:'figurinhas',diversao:'figurinhas',administracao:'admin',personalizados:'outros'};
     const requested=normalize(args[0]||'');const key=alias[requested]||requested;
     let text;

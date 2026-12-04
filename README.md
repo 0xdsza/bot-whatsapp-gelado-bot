@@ -1,5 +1,30 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
+### Admin limitado do quiz (04/12/2026)
+
+`!admin` lista com emojis e menções os administradores do WhatsApp, superadmins
+do bot e admins limitados do quiz presentes no grupo consultado. Não transforma
+um cargo no outro nem lista os responsáveis que não estão no grupo. Qualquer
+membro autorizado a usar o bot pode consultar; `!adm` continua sendo o jogo numérico.
+
+`5573981324721` é admin do quiz, sem poderes de dono ou de administrador do
+WhatsApp. Pode usar `!quiz dar @pessoa 5`: de 1 a 5 usos por concessão, até
+3 concessões bem-sucedidas por dia, somando todos os grupos. O contador é
+persistente em `community.json`, renova à meia-noite de Brasília e deduplica a
+mensagem; envios concorrentes não ultrapassam três. O destinatário deve pertencer
+ao grupo. Bans, pausas e comandos desativados continuam sendo respeitados.
+
+A cota diária desse admin é a do elo +10, por grupo (Ferro: 15). Presentes ou
+ganhos de jogos não permitem abrir mais perguntas que esse teto. O `!perfil`
+mostra a cota e quantas concessões ainda restam. Telefone e LID confirmado
+compartilham o cargo e os contadores. Nenhum consumo ou ponto anterior é zerado.
+
+Superadmins mantêm aberturas e saldo de quiz ilimitados; `!perfil` informa
+"quiz ilimitado". Concessões feitas pelo superadmin não têm teto de 5/3, nem
+os limites antigos de 100 por comando e 1000 de saldo; as quantidades devem
+ser inteiros positivos representáveis com precisão pelo JavaScript.
+Isso não altera as regras de pontuação, sorteio ou validação dos jogos.
+
 ### Missões, conquistas e configuração pelo WhatsApp (03/12/2026)
 
 - `!missoes`: semana de segunda a domingo em Brasília. Objetivos: 12 respostas

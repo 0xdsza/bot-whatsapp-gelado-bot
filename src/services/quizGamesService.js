@@ -2,7 +2,7 @@ import {randomInt} from 'node:crypto';
 import {recordAchievement} from './achievementService.js';
 import {communityStore as store,groupState,InputError} from './communityStore.js';
 import {brazilDay} from './learningService.js';
-import {bindQuizWallet,quizWallet,debitQuizUses,creditQuizUses} from './quizWalletService.js';
+import {bindQuizWallet,quizWallet,debitQuizUses,creditQuizUses,quizBalanceText} from './quizWalletService.js';
 export const quizSoloGames=new Set(['adm','dado','dice','caraoucoroa','ppt','roleta','roulette','caixa','raspadinha','tesouro','slot','meteoro']);
 export const quizDuelGames=new Set(['duel','dueldado','jokenpo','parimpar']);
 const choices={adm:Array.from({length:100},(_,i)=>String(i+1)),dado:['1','2','3','4','5','6'],dice:['1','2','3','4','5','6'],dueldado:['1','2','3','4','5','6'],caraoucoroa:['cara','coroa'],duel:['cara','coroa'],ppt:['pedra','papel','tesoura'],jokenpo:['pedra','papel','tesoura'],parimpar:['par','impar']};
@@ -43,7 +43,7 @@ export async function playQuizSolo({group,actors,game,choice,amount,id,now=Date.
         return receipt(g,id,()=>{requireBalance(g,actor,amount);const result=resolveQuizSolo(game,choice,amount,pick);
             if(result.delta<0)debitQuizUses(g,actor,-result.delta);else if(result.delta>0)creditQuizUses(g,actor,result.delta);
             recordAchievement(g,actor,{id,type:'game',now});
-            return `${result.text}\n${result.delta>0?`🏆 Ganhou ${result.delta}`:result.delta<0?`💸 Perdeu ${-result.delta}`:'🤝 Empate: nenhum'} uso(s) de quiz.\nSaldo: ${quizWallet(g,actor).available} • válido até meia-noite neste grupo.`;
+            return `${result.text}\n${result.delta>0?`🏆 Ganhou ${result.delta}`:result.delta<0?`💸 Perdeu ${-result.delta}`:'🤝 Empate: nenhum'} uso(s) de quiz.\nSaldo: ${quizBalanceText(quizWallet(g,actor))} • válido até meia-noite neste grupo.`;
         });
     });
 }
@@ -76,7 +76,7 @@ export async function finishQuizDuel({group,actors,game,choice,cancel=false,id,n
             if(result.winner===null)return `${result.text}\n🤝 Empate! Nenhum uso de quiz foi transferido.`;
             const players=[duel.actor,duel.target],winner=players[result.winner],loser=players[1-result.winner];
             debitQuizUses(g,loser,duel.amount);creditQuizUses(g,winner,duel.amount);
-            return `${result.text}\n🏆 @${winner.split('@')[0]} venceu e recebeu ${duel.amount} uso(s) de quiz de @${loser.split('@')[0]}.\nSaldo do vencedor: ${quizWallet(g,winner).available} • do perdedor: ${quizWallet(g,loser).available}.`;
+            return `${result.text}\n🏆 @${winner.split('@')[0]} venceu e recebeu ${duel.amount} uso(s) de quiz de @${loser.split('@')[0]}.\nSaldo do vencedor: ${quizBalanceText(quizWallet(g,winner))} • do perdedor: ${quizBalanceText(quizWallet(g,loser))}.`;
         });
     });
 }
