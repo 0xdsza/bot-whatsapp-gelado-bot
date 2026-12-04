@@ -56,8 +56,8 @@ export const quizCommand=safe(async(message,instance,args)=>{
         if(!canGrantQuiz(message))throw new InputError('🔒 Apenas o superadmin ou um admin de quiz cadastrado pode dar usos extras.');
         if(!isOwner(message)&&!message.key.id)throw new InputError('Mensagem sem identificador. Tente novamente.');
         const mentions=messageMentions(message);
-        const maximum=isOwner(message)?Number.MAX_SAFE_INTEGER:5;
-        if(mentions.length!==1||args.length!==3||!/^\d+$/.test(args[2]||'')||!Number.isSafeInteger(Number(args[2]))||Number(args[2])<1||Number(args[2])>maximum)throw new InputError(isOwner(message)?'Use !quiz dar @pessoa QUANTIDADE. Mencione uma pessoa e informe um inteiro positivo.':'Use !quiz dar @pessoa 5. Você pode dar de 1 a 5 usos, até 3 vezes ao dia.');
+        const maximum=isOwner(message)?Number.MAX_SAFE_INTEGER:50;
+        if(mentions.length!==1||args.length!==3||!/^\d+$/.test(args[2]||'')||!Number.isSafeInteger(Number(args[2]))||Number(args[2])<1||Number(args[2])>maximum)throw new InputError(isOwner(message)?'Use !quiz dar @pessoa QUANTIDADE. Mencione uma pessoa e informe um inteiro positivo.':'Use !quiz dar @pessoa QUANTIDADE. Você pode distribuir até 50 usos extras por dia, como quiser.');
         let target;
         try{target=await resolveGroupIdentity(message.key.remoteJid,mentions[0],instance,{refresh:true});}
         catch{throw new InputError('Não consegui conferir o contato. Tente novamente.');}

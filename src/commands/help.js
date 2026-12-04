@@ -1,7 +1,7 @@
 import {readOperations} from '../services/operationsService.js';
 import {sendReply} from '../services/evolutionApi.js';
 import {listCustomCommands} from '../services/customCommandService.js';
-import {isOwner,isGroupAdmin,ownerCommands,groupAdminCommands} from '../services/permissions.js';
+import {isOwner,isGroupAdmin,ownerCommands,groupAdminCommands,moderatorCommands} from '../services/permissions.js';
 import {commands} from './index.js';
 import {isQuizAdmin} from '../services/quizAccessService.js';
 
@@ -10,7 +10,7 @@ export const helpCategories = [
         ['quiz','!quiz — pergunta por 60 segundos'],['quiz','!quiz A — responde ou vote na enquete'],
         ['quiz','!quiz temas — assuntos disponíveis'],['quiz','!quiz tema calculo — escolhe um tema'],
         ['quiz','!quiz dificuldade medio — fácil/médio/difícil'],['quiz','!quiz aleatorio — mistura temas e níveis'],
-        ['quiz','!quiz ranking / !quiz elos — ranking e limites'],['quiz','!quiz dar @pessoa 5 — até 5 usos, 3 concessões/dia','quizAdmin'],['revisao','!revisao / !revisao A — treino sem pontos'],
+        ['quiz','!quiz ranking / !quiz elos — ranking e limites'],['quiz','!quiz dar @pessoa 10 — distribui até 50 usos extras por dia','quizAdmin'],['revisao','!revisao / !revisao A — treino sem pontos'],
         ['desafio','!desafio @pessoa — disputa de cinco perguntas'],['desafio','!desafio aceitar / A / status / cancelar'],
         ['temporada','!temporada / !temporada historico — ranking mensal']]},
     {id:'jogos',label:'🎮 Jogos e duelos',entries:[
@@ -31,7 +31,7 @@ export const helpCategories = [
         ['album','!album / !album 2 / !album ver ID — sua coleção'],['trocar','!trocar @pessoa SEU_ID ID_DELA — propõe troca'],
         ['trocar','!trocar aceitar ID / !trocar cancelar ID']]},
     {id:'grupo',label:'👥 Grupo e lembretes',entries:[
-        ['admin','!admin — administradores do WhatsApp e responsáveis pelo bot presentes no grupo'],
+        ['admin','!admin — superadmins e admins do quiz presentes no grupo'],
         ['enquete','!enquete Pergunta | Opção 1 | Opção 2'],['sorteio','!sorteio @pessoa1 @pessoa2 — sorteia um participante'],
         ['aniversario','!aniversario cadastrar 15/08 / lista / remover'],['lembrete','!lembrete 30m beber água — lembrete pessoal'],
         ['lembrete','!lembrete listar / !lembrete cancelar ID']]},
@@ -51,14 +51,14 @@ export const helpCategories = [
         ['everyone','!everyone — menciona todos'],['cron','!cron 30 — agenda texto ou figurinha'],
         ['pausar','!pausar — pausa este grupo (dono)'],['continuar','!continuar — retoma este grupo (dono)'],
         ['bot','!bot status — estado do grupo (dono)'],['make','!make nome — cria comando (dono)'],
-        ['star','!star — Estrela da Sorte (dono)'],['ban','!ban @pessoa 24 motivo / !ban @pessoa perm motivo (dono)'],
-        ['unban','!unban @pessoa — remove ban (dono)'],['clear','!clear confirmar — reset geral (dono)'],
+        ['star','!star — Estrela da Sorte (dono)'],['ban','!ban @pessoa 24 motivo / !ban @pessoa perm motivo (admin do bot)'],
+        ['unban','!unban @pessoa — remove ban (admin do bot)'],['clear','!clear confirmar — reset geral (dono)'],
         ['quiz','!quiz dar @pessoa 5 — concede usos extras (dono)','owner']]},
     {id:'outros',label:'📌 Outros e personalizados',entries:[['ping','!ping — verifica o bot'],['update','!update — novidades'],['cancelar','!cancelar — abandona configuração em andamento']]}
 ];
 const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 export function visibleHelpCategories({disabled=[],owner=false,admin=false,quizAdmin=false,custom=[]}={}) {
-    const allowed=(c,role)=>!disabled.includes(c)&&(!ownerCommands.has(c)||owner)&&(!groupAdminCommands.has(c)||admin||owner)&&(role!=='owner'||owner)&&(role!=='quizAdmin'||quizAdmin&&!owner);
+    const allowed=(c,role)=>!disabled.includes(c)&&(!ownerCommands.has(c)||owner)&&(!moderatorCommands.has(c)||owner||quizAdmin)&&(!groupAdminCommands.has(c)||admin||owner)&&(role!=='owner'||owner)&&(role!=='quizAdmin'||quizAdmin&&!owner);
     return helpCategories.map(category=>({...category,entries:[...category.entries,...(category.id==='outros'?custom.map(c=>[c,`!${c} — personalizado`]):[])].filter(([c,,role])=>allowed(c,role))})).filter(c=>c.entries.length);
 }
 export default async function helpCommand(message,instance,args=[]) {

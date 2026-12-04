@@ -138,7 +138,7 @@ const handleCommand = async (message, command, instance) => {
     if(ban){if(shouldNotifyBan(message)){const {sendReply}=await import('../services/evolutionApi.js');await sendReply(instance,message.key.remoteJid,banNotice(ban),message.key.id);}return;}
     if (!(await authorizeCommand(commandName, message, instance))) {
         const { sendReply } = await import('../services/evolutionApi.js');
-        await sendReply(instance, message.key.remoteJid, '🔒 Este comando exige permissão de administrador. Ban, reset e criação de comandos são exclusivos do dono do bot.', message.key.id);
+        await sendReply(instance, message.key.remoteJid, '🔒 Este comando exige permissão de administrador. Ban exige admin de quiz ou superadmin; reset e criação de comandos exigem o dono.', message.key.id);
         return;
     }
     // Se tiver handler nativo, executa

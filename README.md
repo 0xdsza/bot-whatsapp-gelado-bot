@@ -2,25 +2,27 @@
 
 ### Admin limitado do quiz (04/12/2026)
 
-`!admin` lista com emojis e menções os administradores do WhatsApp, superadmins
-do bot e admins limitados do quiz presentes no grupo consultado. Não transforma
-um cargo no outro nem lista os responsáveis que não estão no grupo. Qualquer
+`!admin` lista com emojis e menções somente superadmins do bot e admins do quiz
+presentes no grupo consultado. Não inclui cargos de administrador do WhatsApp
+nem lista os responsáveis que não estão no grupo. Qualquer
 membro autorizado a usar o bot pode consultar; `!adm` continua sendo o jogo numérico.
 
-`5573981324721` é admin do quiz, sem poderes de dono ou de administrador do
-WhatsApp. Pode usar `!quiz dar @pessoa 5`: de 1 a 5 usos por concessão, até
-3 concessões bem-sucedidas por dia, somando todos os grupos. O contador é
+`557381324721` é admin do quiz (telefone confirmado pela API no É o kikas,
+LID `170312935182352@lid`), sem poderes de superadmin ou de administrador do
+WhatsApp. Pode banir/desbanir usuários comuns do bot, mas não moderar superadmins
+ou outros admins do bot. Pode usar `!quiz dar @pessoa QUANTIDADE`, distribuindo
+até 50 usos extras por dia, em quantas concessões quiser e somando todos os grupos. O contador é
 persistente em `community.json`, renova à meia-noite de Brasília e deduplica a
-mensagem; envios concorrentes não ultrapassam três. O destinatário deve pertencer
+mensagem; envios concorrentes não ultrapassam 50 usos. O destinatário deve pertencer
 ao grupo. Bans, pausas e comandos desativados continuam sendo respeitados.
 
-A cota diária desse admin é a do elo +10, por grupo (Ferro: 15). Presentes ou
+A cota diária desse admin é a do elo +20, por grupo (Ferro: 25). Presentes ou
 ganhos de jogos não permitem abrir mais perguntas que esse teto. O `!perfil`
-mostra a cota e quantas concessões ainda restam. Telefone e LID confirmado
+mostra a cota e quantos usos ainda pode distribuir. Telefone e LID confirmado
 compartilham o cargo e os contadores. Nenhum consumo ou ponto anterior é zerado.
 
 Superadmins mantêm aberturas e saldo de quiz ilimitados; `!perfil` informa
-"quiz ilimitado". Concessões feitas pelo superadmin não têm teto de 5/3, nem
+"quiz ilimitado". Concessões feitas pelo superadmin não têm o orçamento de 50, nem
 os limites antigos de 100 por comando e 1000 de saldo; as quantidades devem
 ser inteiros positivos representáveis com precisão pelo JavaScript.
 Isso não altera as regras de pontuação, sorteio ou validação dos jogos.

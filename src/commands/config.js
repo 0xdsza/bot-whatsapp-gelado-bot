@@ -1,9 +1,9 @@
 import {sendReply} from '../services/evolutionApi.js';
-import {isGroupAdmin,ownerCommands} from '../services/permissions.js';
+import {isGroupAdmin,ownerCommands,moderatorCommands} from '../services/permissions.js';
 import {readOperations,configureGroup,effectiveGroupLimits,rememberGroup,recordEvent} from '../services/operationsService.js';
 import {commands} from './index.js';
 import {listCustomCommands} from '../services/customCommandService.js';
-const protectedCommands=new Set([...ownerCommands,'config','ajuda','help','cancelar']);
+const protectedCommands=new Set([...ownerCommands,...moderatorCommands,'config','ajuda','help','cancelar']);
 export default async function configCommand(message,instance,args=[]) {
     const reply=text=>sendReply(instance,message.key.remoteJid,text,message.key.id);
     // Revalida também quando chamado fora do dispatcher.
@@ -15,7 +15,7 @@ export default async function configCommand(message,instance,args=[]) {
     const action=args[0]?.toLowerCase();
     if(!action||action==='status') {
         const state=await readOperations(),g=state.groups[group],limits=effectiveGroupLimits(state,group);
-        return reply(`⚙️ *CONFIGURAÇÕES DESTE GRUPO*\n━━━━━━━━━━━━━━━━━━\n\n${g.enabled?'🟢 Bot ativo':'⏸️ Bot pausado'}\n⏱️ Intervalo: ${limits.cooldownSeconds}s por pessoa/comando${g.limits?.cooldownSeconds?' (próprio do grupo)':' (padrão)'}\n🚦 Teto: ${limits.groupPerMinute} comandos/min${g.limits?.groupPerMinute?' (próprio do grupo)':' (padrão)'}\n🚫 Desativados: ${g.disabledCommands.length?g.disabledCommands.map(c=>'!'+c).join(', '):'nenhum'}\n\n🛠️ *Como ajustar*\n!config comandos\n!config desativar gato\n!config ativar gato\n!config intervalo 10\n!config limite 30\n!config intervalo padrao\n!config limite padrao\n\n📌 Afeta somente este grupo e fica salvo após reiniciar.\n🔒 Pausar/retomar, banir e controles globais continuam exclusivos do dono.`);
+        return reply(`⚙️ *CONFIGURAÇÕES DESTE GRUPO*\n━━━━━━━━━━━━━━━━━━\n\n${g.enabled?'🟢 Bot ativo':'⏸️ Bot pausado'}\n⏱️ Intervalo: ${limits.cooldownSeconds}s por pessoa/comando${g.limits?.cooldownSeconds?' (próprio do grupo)':' (padrão)'}\n🚦 Teto: ${limits.groupPerMinute} comandos/min${g.limits?.groupPerMinute?' (próprio do grupo)':' (padrão)'}\n🚫 Desativados: ${g.disabledCommands.length?g.disabledCommands.map(c=>'!'+c).join(', '):'nenhum'}\n\n🛠️ *Como ajustar*\n!config comandos\n!config desativar gato\n!config ativar gato\n!config intervalo 10\n!config limite 30\n!config intervalo padrao\n!config limite padrao\n\n📌 Afeta somente este grupo e fica salvo após reiniciar.\n🔒 Pausar/retomar e controles globais continuam exclusivos do dono.`);
     }
     if(action==='comandos') {
         const disabled=(await readOperations()).groups[group].disabledCommands;

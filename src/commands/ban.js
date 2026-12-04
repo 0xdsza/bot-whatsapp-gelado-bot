@@ -1,4 +1,4 @@
-import {isOwner} from '../services/permissions.js';
+import {isOwner,isQuizAdmin} from '../services/permissions.js';
 import {sendReply} from '../services/evolutionApi.js';
 import {banUser,unbanUser} from '../services/imageRankService.js';
 import {prepareMessageIdentity,resolveGroupIdentity,normalizedJid} from '../services/messageIdentityService.js';
@@ -6,7 +6,7 @@ const mentions=m=>m.contextInfo?.mentionedJid||m.message?.extendedTextMessage?.c
 export default async function banCommand(message,instance,args=[],commandName){
     const reply=text=>sendReply(instance,message.key.remoteJid,text,message.key.id);
     if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
-    if(!isOwner(message)){await reply('🔒 Apenas o superadmin do bot pode banir ou desbanir.');return;}
+    if(!isOwner(message)&&!isQuizAdmin(message)){await reply('🔒 Apenas o superadmin ou admin de quiz pode banir ou desbanir.');return;}
     const command=commandName?'!'+commandName:(message.message?.conversation||message.message?.extendedTextMessage?.text||'').trim().split(/\s+/)[0]?.toLowerCase();
     const direct=['!desbanir','!unban'].includes(command);
     const remove=direct||['unban','desbanir'].includes(args[0]?.toLowerCase());
@@ -17,9 +17,11 @@ export default async function banCommand(message,instance,args=[],commandName){
     let target;
     try{target=await resolveGroupIdentity(message.key.remoteJid,raw,instance,{refresh:true});}
     catch{await reply('Não consegui confirmar o telefone e o LID desse contato. Tente novamente.');return;}
-    if(remove){await reply(await unbanUser(target.phone,target.aliases));return;}
     const protectedMessage={key:{remoteJid:message.key.remoteJid,participant:`${target.phone}@s.whatsapp.net`}};
     if(isOwner(protectedMessage)){await reply('🔒 O superadmin não pode ser banido.');return;}
+    if(!isOwner(message)&&isQuizAdmin(protectedMessage)){await reply('🔒 Apenas o superadmin pode moderar outro admin do bot.');return;}
+    if(!isOwner(message)&&!target.matched){await reply('Mencione um participante deste grupo.');return;}
+    if(remove){await reply(await unbanUser(target.phone,target.aliases));return;}
     const value=args[1]?.toLowerCase()||'perm';let duration;
     if(['perm','permanente'].includes(value))duration='permanent';
     else if(/^\d+$/.test(value)&&Number(value)>0&&Number(value)<=87600)duration=Number(value);
