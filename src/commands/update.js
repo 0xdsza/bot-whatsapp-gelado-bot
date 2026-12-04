@@ -1,7 +1,22 @@
 import { sendReply } from '../services/evolutionApi.js';
 
 // Notas da atualização mais recente, exibidas por !update / !novidades.
-export const updateNotes = `📢 *Notas da atualização • 02/12/2026*
+export const updateNotes = `📢 *Notas da atualização • 04/12/2026*
+
+⏱️ *Quiz em 6 segundos*
+• Prazo começa após o envio da enquete. Só o primeiro voto conta.
+• Resultado só no fim: primeiro acerto ganha o valor cheio, depois metade sucessiva, com mínimo de 1 ponto.
+• Erros têm desconto extra pela precisão anterior: abaixo de 55% +1; em 45% +2; em 35% +3, e assim por diante.
+• !quiz resultado recupera o resultado; !perfil mostra o desconto extra atual.
+
+📚 *240 perguntas novas: 1.260 no acervo*
+• 80 de Política e Ciências Sociais, 60 de História do Brasil, 60 gerais com foco no Brasil e 40 de Filosofia.
+• !quiz tema politica / historiabrasil / filosofia; !quiz acervo lista os 23 temas e quantidades.
+• Aleatório: no máximo duas perguntas seguidas do mesmo tema.
+
+🛡️ Admin do quiz também pode usar !pausar e !continuar no próprio grupo.
+
+📌 *Regras de elo e outras funções*
 
 🎖️ *Elo do quiz*
 • Faixas: Ferro, Bronze, Prata, Ouro, Platina, Diamante, Ascendente, Imortal e Desafiante, cada uma com as divisões 3, 2 e 1.
@@ -25,7 +40,7 @@ export const updateNotes = `📢 *Notas da atualização • 02/12/2026*
 • !quiz ranking mostra o elo de cada um.
 • !quiz elos mostra a tabela completa.
 
-📚 *Mais 400 perguntas: agora são 1.020!*
+📚 *Atualização anterior: mais 400 perguntas*
 • 20 perguntas novas em cada um dos 20 temas existentes, com explicação, alternativas e níveis fácil, médio e difícil.
 • Os filtros de !quiz tema e !quiz dificuldade continuam funcionando; histórico e rankings preservados.
 

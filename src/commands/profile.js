@@ -1,5 +1,6 @@
 import {learningProfile} from '../services/learningService.js';
 import {userAchievements,titleLine} from '../services/achievementService.js';
+import {accuracyPenalty} from '../services/quizScoring.js';
 import { sendReply } from '../services/evolutionApi.js';
 import { getUserProfile } from '../services/imageRankService.js';
 
@@ -24,6 +25,7 @@ const profileCommand = async (message, instance, args = [], commandName) => {
             ...(learning.quizGameSpent?[`🎲 Usos da cota normal gastos em jogos: ${learning.quizGameSpent}`]:[]),
             `✅ ${learning.score.wins} acertos premiados • ⭐ ${stats?.stars||0} Estrela(s) da Sorte`,
             stats?`📊 Respostas: ${stats.attempts} • ✔️ ${stats.correct} certas • ✖️ ${stats.attempts-stats.correct} erradas • Precisão ${stats.attempts?Math.round(stats.correct/stats.attempts*100):0}%`:'Precisão e temas começarão a ser registrados nas próximas respostas.',
+            `⚠️ Penalidade extra por precisão no próximo erro: +${accuracyPenalty(stats?.correct||0,stats?.attempts||0)} ponto(s)`,
             ...(Object.keys(stats?.byTheme||{}).length?['','📚 *Por tema*']:[]),
             ...Object.entries(stats?.byTheme||{}).sort((a,b)=>b[1].attempts-a[1].attempts).map(([name,s])=>`• ${name}: ${s.correct}/${s.attempts} (${Math.round(s.correct/s.attempts*100)}%)`),
             '',

@@ -20,7 +20,7 @@ test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{rec
 test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async()=>{
     const group='poll@g.us';await run('!quiz','111',group);
     const poll=polls.at(-1);const r=await round(group);
-    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.equal(poll.name,'🗳️ Escolha sua resposta');
+    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.match(poll.name,/6 segundos/);
     assert.equal(sent.at(-1).text,`🧠 ${r.text}`);
     assert.ok(poll.at-sent.at(-1).at>=2990,'enquete espera 3 segundos após a pergunta');
     assert.deepEqual(r.poll,{id:poll.id,options:poll.values});
@@ -28,13 +28,18 @@ test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async
     const wrong=poll.values.find((_,i)=>i!==r.answer),right=poll.values[r.answer];
     let count=sent.length;
     await vote('111',group,poll.id,[wrong]);assert.equal(sent.length,count,'erro não gera mensagem');
-    const before=await score(group,'111');assert.equal(before.points,0,'elo não fica negativo');assert.equal((await communityStore.read()).groups[group].stats['111@s.whatsapp.net'].attempts,1);
+    const before=await score(group,'111');assert.equal(before,undefined,'nenhuma pontuação antes do prazo');
     // Trocar o voto não vale como nova tentativa e também não gera mensagem.
     await new Promise(resolve=>setTimeout(resolve,1100));await vote('111',group,poll.id,[right]);
     assert.equal(sent.length,count);assert.deepEqual(await score(group,'111'),before);
     await vote('222',group,'OUTRA-ENQUETE',[right]);await vote('222',group,poll.id,[]);await vote('222',group,poll.id,['opção inexistente']);
     assert.equal(sent.length,count,'votos de outras enquetes, removidos ou ilegíveis são ignorados');
-    await vote('222',group,poll.id,[right]);assert.match(sent.at(-1).text,/acertou/);assert.equal(sent.at(-1).direct,true);assert.equal((await round(group)).winner,'222@s.whatsapp.net');
+    await vote('222',group,poll.id,[right]);await vote('333',group,poll.id,[right]);assert.equal(sent.length,count);
+    const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:r.expiresAt+1});
+    assert.match(sent.at(-1).text,/QUEM ACERTOU/);assert.equal(sent.at(-1).direct,true);
+    const final=await round(group);assert.equal(final.results.filter(r=>r.correct).length,2);
+    assert.equal((await score(group,'111')).points,0);
+    assert.equal((await score(group,'333')).points,Math.max(1,Math.floor((await score(group,'222')).points/2)));
     const menu=polls.at(-1);assert.deepEqual(order.slice(-2),['direct','poll'],'menu vem depois do anúncio');assert.deepEqual(menu.values,['▶️ Nova pergunta','🏆 Ver ranking']);
     const after=sent.length;await vote('333',group,poll.id,[right]);assert.equal(sent.length,after,'rodada encerrada ignora votos');
     await vote('333',group,menu.id,['🏆 Ver ranking']);assert.match(sent.at(-1).text,/Ranking do quiz/);
@@ -50,7 +55,9 @@ test('voto de banido é bloqueado e !unban libera',async()=>{
     await vote('444',group,poll.id,[poll.values[r.answer]]);assert.match(sent.at(-1).text,/banido/);assert.equal((await round(group)).status,'open');
     await processMessage({key:key(owner,group),message:{conversation:'!unban @pessoa'},contextInfo:{mentionedJid:['900004@lid']},pushName:'Dono'},'general');
     assert.equal(await cards.checkBan(['444','900004']),null);
-    await vote('444',group,poll.id,[poll.values[r.answer]]);assert.match(sent.at(-1).text,/acertou/);
+    await vote('444',group,poll.id,[poll.values[r.answer]]);
+    const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:r.expiresAt+1});
+    assert.match(sent.at(-1).text,/QUEM ACERTOU/);
 });
 test('falha ao enviar enquete manda a pergunta completa depois da introdução',async()=>{
     pollFails=true;const group='poll-fallback@g.us';await run('!quiz','111',group);pollFails=false;

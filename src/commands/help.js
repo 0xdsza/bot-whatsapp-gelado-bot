@@ -1,13 +1,15 @@
 import {readOperations} from '../services/operationsService.js';
 import {sendReply} from '../services/evolutionApi.js';
 import {listCustomCommands} from '../services/customCommandService.js';
-import {isOwner,isGroupAdmin,ownerCommands,groupAdminCommands,moderatorCommands} from '../services/permissions.js';
+import {isOwner,isGroupAdmin,ownerCommands,groupAdminCommands,moderatorCommands,botControlCommands} from '../services/permissions.js';
 import {commands} from './index.js';
 import {isQuizAdmin} from '../services/quizAccessService.js';
 
 export const helpCategories = [
     {id:'quiz',label:'🧠 Quiz e estudo',entries:[
-        ['quiz','!quiz — pergunta por 60 segundos'],['quiz','!quiz A — responde ou vote na enquete'],
+        ['quiz','!quiz — enquete de 6 segundos; só o primeiro voto conta'],['quiz','!quiz A — responde ou vote na enquete'],
+        ['quiz','!quiz resultado — último resultado, com os acertos e descontos'],['quiz','!quiz acervo — quantidade de perguntas por tema'],
+        ['quiz','!quiz tema politica / historiabrasil / filosofia — temas novos'],
         ['quiz','!quiz temas — assuntos disponíveis'],['quiz','!quiz tema calculo — escolhe um tema'],
         ['quiz','!quiz dificuldade medio — fácil/médio/difícil'],['quiz','!quiz aleatorio — mistura temas e níveis'],
         ['quiz','!quiz ranking / !quiz elos — ranking e limites'],['quiz','!quiz dar @pessoa 10 — distribui até 50 usos extras por dia','quizAdmin'],['revisao','!revisao / !revisao A — treino sem pontos'],
@@ -49,8 +51,8 @@ export const helpCategories = [
         ['config','!config — configurações do grupo pelo WhatsApp'],['config','!config desativar gato / !config ativar gato'],
         ['config','!config intervalo 10 / !config limite 30 — limites deste grupo'],
         ['everyone','!everyone — menciona todos'],['cron','!cron 30 — agenda texto ou figurinha'],
-        ['pausar','!pausar — pausa este grupo (dono)'],['continuar','!continuar — retoma este grupo (dono)'],
-        ['bot','!bot status — estado do grupo (dono)'],['make','!make nome — cria comando (dono)'],
+        ['pausar','!pausar — pausa este grupo (admin do bot)'],['continuar','!continuar — retoma este grupo (admin do bot)'],
+        ['bot','!bot status — estado do grupo (admin do bot)'],['make','!make nome — cria comando (dono)'],
         ['star','!star — Estrela da Sorte (dono)'],['ban','!ban @pessoa 24 motivo / !ban @pessoa perm motivo (admin do bot)'],
         ['unban','!unban @pessoa — remove ban (admin do bot)'],['clear','!clear confirmar — reset geral (dono)'],
         ['quiz','!quiz dar @pessoa 5 — concede usos extras (dono)','owner']]},
@@ -58,7 +60,7 @@ export const helpCategories = [
 ];
 const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase();
 export function visibleHelpCategories({disabled=[],owner=false,admin=false,quizAdmin=false,custom=[]}={}) {
-    const allowed=(c,role)=>!disabled.includes(c)&&(!ownerCommands.has(c)||owner)&&(!moderatorCommands.has(c)||owner||quizAdmin)&&(!groupAdminCommands.has(c)||admin||owner)&&(role!=='owner'||owner)&&(role!=='quizAdmin'||quizAdmin&&!owner);
+    const allowed=(c,role)=>!disabled.includes(c)&&(!ownerCommands.has(c)||owner||quizAdmin&&botControlCommands.has(c))&&(!moderatorCommands.has(c)||owner||quizAdmin)&&(!groupAdminCommands.has(c)||admin||owner)&&(role!=='owner'||owner)&&(role!=='quizAdmin'||quizAdmin&&!owner);
     return helpCategories.map(category=>({...category,entries:[...category.entries,...(category.id==='outros'?custom.map(c=>[c,`!${c} — personalizado`]):[])].filter(([c,,role])=>allowed(c,role))})).filter(c=>c.entries.length);
 }
 export default async function helpCommand(message,instance,args=[]) {

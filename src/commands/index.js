@@ -1,7 +1,7 @@
 import {handlesQuizGame,quizGameCommand,quizGamesHelpCommand} from './quizGames.js';
 import groupControlCommand from './moderation.js';
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from '../services/moderationService.js';
-import {isOwner} from '../services/permissions.js';
+import {isOwner,isQuizAdmin,botControlCommands} from '../services/permissions.js';
 import {prepareMessageIdentity} from '../services/messageIdentityService.js';
 import {albumCommand,tradeCommand} from './album.js';
 import {reviewCommand,challengeCommand,seasonCommand} from './learning.js';
@@ -132,7 +132,7 @@ const handleCommand = async (message, command, instance) => {
     }
 
     if(administrativeControls.has(commandName)&&!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
-    const administrativeOverride=administrativeControls.has(commandName)&&isOwner(message);
+    const administrativeOverride=administrativeControls.has(commandName)&&(isOwner(message)||botControlCommands.has(commandName)&&isQuizAdmin(message));
     if (!administrativeOverride&&!(await groupAllows(message.key.remoteJid, commandName))) return;
     const ban=await blockedUser(message,instance);
     if(ban){if(shouldNotifyBan(message)){const {sendReply}=await import('../services/evolutionApi.js');await sendReply(instance,message.key.remoteJid,banNotice(ban),message.key.id);}return;}

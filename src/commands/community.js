@@ -1,10 +1,12 @@
 import {prepareMessageIdentity,resolveGroupIdentity} from '../services/messageIdentityService.js';
 import {setTimeout as delay} from 'node:timers/promises';
-import {quizThemes} from '../services/learningService.js';
+import {quizThemes,quizCatalog} from '../services/learningService.js';
 import {ELO_TIERS,BASE_DAILY_QUIZZES,eloDivisions,quizPoints,quizPenalty} from '../services/quizScoring.js';
 import { sendReply,sendMessage,sendPoll } from '../services/evolutionApi.js';
 import { recordEvent } from '../services/operationsService.js';
-import { isOwner,isGroupAdmin } from '../services/permissions.js';
+import { isOwner,isGroupAdmin,isQuizAdmin } from '../services/permissions.js';
+import {communityStore} from '../services/communityStore.js';
+import {activateTimedQuiz,resultParts} from '../services/timedQuizService.js';
 import {canGrantQuiz} from '../services/quizAccessService.js';
 import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
 import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,grantQuizUses,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT,QUIZ_MENU_RANKING } from '../services/communityService.js';
@@ -69,14 +71,20 @@ export const quizCommand=safe(async(message,instance,args)=>{
     if(action==='ranking'){
         const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${i+1}. ${s.name} — ${s.elo} • ${s.points} pts (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
     }
+    if(action==='resultado'){
+        const result=(await communityStore.read()).groups[message.key.remoteJid]?.lastQuizResult;
+        if(!result){await reply(message,instance,'Ainda não há resultado de uma rodada de 6 segundos neste grupo.');return;}
+        for(const part of resultParts(result.text))await reply(message,instance,part);return;
+    }
     if(action==='parar'){
-        if(!(await isGroupAdmin(message,instance)))throw new InputError('Apenas administradores do grupo ou o dono podem parar o quiz.');
+        if(!isQuizAdmin(message)&&!(await isGroupAdmin(message,instance)))throw new InputError('Apenas administradores do grupo, admins de quiz ou o dono podem parar o quiz.');
         await stopQuiz(message.key.remoteJid);await reply(message,instance,'Quiz encerrado pelo administrador.');return;
     }
     if(/^[abcd]$/.test(action||'')){
         let result;
         try{result=await answerQuiz(message,action,Date.now(),{pollId:message.quizPollId});}
         catch(error){if(message.quizPollId&&error instanceof InputError)return;throw error;}
+        if(result.pending)return;
         // Erro não gera mensagem (os pontos são descontados mesmo assim); só o acerto é anunciado.
         if(!result.correct)return;
         if(result.star){await announceWinner(message,instance,`🌠⭐ *${result.name} capturou a Estrela da Sorte!*\nResposta: ${result.answer}\n💡 ${result.explanation}\n🏆 +${result.awarded} pontos (dobro!) • ${result.points} pts • ${result.elo}\n⭐ Estrelas capturadas: ${result.stars}${result.promoted?`\n⬆️ Subiu para *${result.promoted}*!`:''}`);return;}
@@ -90,6 +98,9 @@ export const quizCommand=safe(async(message,instance,args)=>{
     if(action==='temas'){
         await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade medio\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos três níveis.');return;
     }
+    if(action==='acervo'){
+        const catalog=quizCatalog();await reply(message,instance,`📚 *ACERVO DO QUIZ*\n━━━━━━━━━━━━━━━━━━\n\n${catalog.map(([theme,count])=>`• ${theme}: *${count}*`).join('\n')}\n\n🏆 *${catalog.reduce((n,[,count])=>n+count,0)} perguntas em ${catalog.length} temas*\n🧠 !quiz temas — como escolher\n🆕 !quiz tema politica • !quiz tema historiabrasil • !quiz tema filosofia`);return;
+    }
     let options;
     if(action==='tema'){
         const values=args.slice(1);let difficulty;
@@ -101,8 +112,12 @@ export const quizCommand=safe(async(message,instance,args)=>{
         options={difficulty:args[1]==='todos'?null:args[1]};
     }else if(action==='aleatorio')options={theme:null,difficulty:null};
     else if(action)throw new InputError('Use !quiz, !quiz A, !quiz temas, !quiz elos, !quiz ranking, !quiz dar @pessoa 5 ou !quiz parar.');
-    const result=await startQuiz(message,Date.now(),options,{unlimited:isOwner(message)});
-    if(!result.existing&&await sendQuizPoll(message,instance,result.round))return;
+    const result=await startQuiz(message,Date.now(),options,{unlimited:isOwner(message),timed:true});
+    if(!result.existing){
+        if(await sendQuizPoll(message,instance,result.round))return;
+        await reply(message,instance,formatQuestion(result.round));
+        await activateTimedQuiz(message.key.remoteJid,result.round.id);return;
+    }
     await reply(message,instance,(result.existing?'Já existe uma pergunta aberta. Conclua esta rodada antes de mudar o filtro.\n\n':'')+formatQuestion(result.round));
 });
 // O texto vai direto pela API e é aguardado antes da enquete, para chegar primeiro.
@@ -120,6 +135,7 @@ async function sendQuizPoll(message,instance,round){
         await recordEvent('error','Falha ao enviar enquete do quiz; pergunta enviada em texto.');
     }
     await reply(message,instance,'⚠️ Não consegui abrir a enquete. Responda por texto:\n\n'+formatQuestion(round));
+    if(round.timed)await activateTimedQuiz(group,round.id);
     return true;
 }
 

@@ -1,5 +1,57 @@
 # 🤖 Bot de WhatsApp - Evolution API
 
+### Quiz de 6 segundos e acervo de 1.260 perguntas (04/12/2026)
+
+O `!quiz` normal agora prepara a pergunta e abre uma janela de seis segundos
+após a confirmação de envio da enquete. Se o envio da enquete falhar, a pergunta
+completa é enviada em texto e a janela começa após esse envio. Nenhuma resposta
+ou pontuação é revelada antes de fechar. O primeiro voto válido fica definitivo,
+mesmo que seja alterado ou removido; telefone e LID verificado compartilham essa
+tentativa. Depois do prazo, novos votos não contam, mesmo que o cliente ainda
+permita tocar na enquete. Os horários de recepção no servidor definem a ordem.
+
+Acertos recebem o valor do nível dividido por 2 a cada colocação, arredondado
+para baixo com mínimo de 1: difícil 8/4/2/1/1…, médio 6/3/1/1…, fácil 4/2/1/1….
+Os erros mantêm a penalidade do nível e recebem um acréscimo pela precisão
+anterior à tentativa: abaixo de 55%, +1; em 45%, +2; em 35%, +3, seguindo a cada
+dez pontos percentuais. Primeira resposta sem histórico não recebe acréscimo.
+O acréscimo também se aplica aos desafios e à Estrela; revisão continua sem pontos.
+O elo conserva o piso zero e a temporada recebe a variação completa.
+
+Resultados e pontuação são gravados na mesma atualização atômica. Após reinício,
+uma rodada vencida é apurada uma vez; entrega interrompida fica incerta e não
+repete pontuação. `!quiz resultado` recupera o último resultado. Grupos pausados
+adiam a apuração/anúncio até a retomada. A Estrela da Sorte mantém sua duração e
+premiação especiais; desafios continuam com cinco perguntas e prazo próprio.
+
+Admins do quiz podem `!pausar`, `!continuar`, `!retomar` e `!bot status` no grupo
+atual, inclusive retomando um grupo pausado. Não recebem os demais poderes do dono.
+
+`src/content/quizQuestionsV9.js` acrescenta exatamente 240 perguntas autorais:
+80 de Política e Ciências Sociais, 60 de História do Brasil, 60 de conhecimentos
+gerais sobre o Brasil e 40 de Filosofia. Cada uma tem quatro alternativas e uma
+explicação. Total: 1.260 perguntas em 23 temas, consultáveis em `!quiz acervo`.
+Use `!quiz tema politica`, `!quiz tema historiabrasil` e `!quiz tema filosofia`.
+Nenhum ranking ou consumo é resetado.
+
+No modo aleatório, o histórico de temas impede uma terceira pergunta seguida
+do mesmo assunto. Filtros explícitos por tema não aplicam esse bloqueio. Se o
+ciclo só tiver perguntas inéditas de um tema bloqueado, uma pergunta de outro
+tema já visto quebra a sequência, preservando o restante do histórico.
+
+A integração atual não oferece anonimato validado; as enquetes continuam
+normais e os participantes podem ver votos no WhatsApp. O recurso nativo de
+[ocultar nomes descrito pelo WhatsApp](https://faq.whatsapp.com/796470361614974/?cms_platform=mac-desktop&helpref=platform_switcher)
+não é anunciado como ativo pelo bot. A resposta correta só é divulgada pelo bot
+ao final do prazo, e a tentativa inicial não pode ser trocada.
+
+Referências de conferência do conteúdo: [Constituição Federal](https://planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm),
+[IBGE Educa](https://educa.ibge.gov.br/jovens/conheca-o-brasil/territorio/18307-biomas-brasileiros.html),
+[Arquivo Nacional](https://www.gov.br/arquivonacional/pt-br/sites_eventos/sites-tematicos-1/brasil-oitocentista/temas-oitocentistas/cabanagem-a-revolucao-das-201cclasses-infimas201d),
+[Iphan Pernambuco](https://www.gov.br/iphan/pt-br/superintendencias/pernambuco/patrimonio-imaterial),
+[Iphan Pará](https://www.gov.br/iphan/pt-br/superintendencias/para/patrimonio-imaterial)
+e [Stanford Encyclopedia of Philosophy](https://plato.stanford.edu/).
+
 ### Admin limitado do quiz (04/12/2026)
 
 `!admin` lista com emojis e menções somente superadmins do bot e admins do quiz

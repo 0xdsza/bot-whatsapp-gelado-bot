@@ -1,6 +1,6 @@
 import {quizWallet,bindMessageQuizWallet} from './quizWalletService.js';
 import {recordAchievement} from './achievementService.js';
-import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
+import {quizDifficulty,quizPoints,quizPenalty,accuracyPenalty} from './quizScoring.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
 import {quizQuestions} from '../content/quizQuestions.js';
@@ -9,7 +9,9 @@ import {resolveDuelNumbers,whatsappNumber} from './duelIdentityService.js';
 import {groupAllows,recordEvent} from './operationsService.js';
 const normalize=value=>String(value||'').normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().trim();
 const aliases={calculo:'Introdução ao cálculo',programacao:'Introdução à programação',arquitetura:'Arquitetura e Organização de Computadores',organizacao:'Arquitetura e Organização de Computadores',aoc:'Arquitetura e Organização de Computadores',matematica:'Matemática',logica:'Lógica',fisica:'Física',quimica:'Química',biologia:'Biologia',geografia:'Geografia',historia:'História',cultura:'Cultura',tecnologia:'Tecnologia',astronomia:'Astronomia',lol:'League of Legends',valorant:'Valorant',geral:'Conhecimentos gerais',direito:'Direito e Constituição',constituicao:'Direito e Constituição',farmacia:'Farmácia',pop:'Mundo Pop',divas:'Mundo Pop',futebol:'Futebol'};
-export const quizThemes=()=>Object.entries(aliases).filter(([key])=>!['organizacao','aoc'].includes(key));
+Object.assign(aliases,{politica:'Política e Ciências Sociais',sociologia:'Política e Ciências Sociais',cienciasocial:'Política e Ciências Sociais',cienciassociais:'Política e Ciências Sociais',historiabrasil:'História do Brasil',historiadobrasil:'História do Brasil',filosofia:'Filosofia'});
+export const quizThemes=()=>Object.entries(aliases).filter(([key])=>!['organizacao','aoc','sociologia','cienciasocial','cienciassociais','historiadobrasil'].includes(key));
+export const quizCatalog=()=>Object.entries(quizQuestions.reduce((counts,q)=>{counts[q.category]=(counts[q.category]||0)+1;return counts;},{})).sort(([a],[b])=>a.localeCompare(b,'pt-BR'));
 export function quizFilter({theme,difficulty}={}){
     const category=theme?aliases[normalize(theme)]||quizQuestions.find(q=>normalize(q.category)===normalize(theme))?.category:undefined;
     if(theme&&!category)throw new InputError('Tema desconhecido. Use !quiz temas para consultar.');
@@ -21,9 +23,14 @@ export function quizFilter({theme,difficulty}={}){
     return filter;
 }
 const questionPool=filter=>quizQuestions.filter(q=>(!filter?.category||q.category===filter.category)&&(!filter?.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty)));
-export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[]){
+export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[],themeRun){
     const all=questionPool(filter).filter(q=>!excluded.includes(q.id));if(!all.length)throw new InputError('Não há perguntas para esse filtro.');
-    const unseen=all.filter(q=>!recent.includes(q.id));const pool=unseen.length?unseen:all;
+    const unseen=all.filter(q=>!recent.includes(q.id));let pool=unseen.length?unseen:all;
+    if(!filter.category&&themeRun?.count>=2){
+        const others=pool.filter(q=>q.category!==themeRun.category);
+        const fallback=all.filter(q=>q.category!==themeRun.category);
+        if(others.length||fallback.length)pool=others.length?others:fallback;
+    }
     const categories=[...new Set(pool.map(q=>q.category))];const other=categories.filter(c=>c!==lastCategory);const topics=other.length?other:categories;
     const category=topics[pick(topics.length)],options=pool.filter(q=>q.category===category);
     return options[pick(options.length)];
@@ -56,13 +63,15 @@ function applyQuizDelta(g,actor,name,delta,correct,now){
     const monthly=season.scores[actor] ||= {name,points:0,wins:0};monthly.name=name;monthly.points+=delta;monthly.wins+=Number(correct);
     return {...score,delta};
 }
-export function awardQuizPoints(g,actor,name,now=Date.now(),round){
-    const awarded=quizPoints(round?.difficulty)*(round?.multiplier||1);
+export function awardQuizPoints(g,actor,name,now=Date.now(),round,amount){
+    const awarded=amount??quizPoints(round?.difficulty)*(round?.multiplier||1);
+    if(!Number.isSafeInteger(awarded)||awarded<1)throw new InputError('Pontuação de quiz inválida.');
     return {...applyQuizDelta(g,actor,name,awarded,true,now),awarded};
 }
-export function penalizeQuizPoints(g,actor,name,now=Date.now(),round){
-    const lost=quizPenalty(round?.difficulty);
-    return {...applyQuizDelta(g,actor,name,-lost,false,now),lost};
+export function penalizeQuizPoints(g,actor,name,now=Date.now(),round,prior){
+    const stats=g.stats[actor],accuracyExtra=prior?accuracyPenalty(prior.correct,prior.attempts):accuracyPenalty(stats?.correct||0,Math.max(0,(stats?.attempts||0)-1));
+    const lost=quizPenalty(round?.difficulty)+accuracyExtra;
+    return {...applyQuizDelta(g,actor,name,-lost,false,now),lost,accuracyExtra};
 }
 export async function seasonRanking(group,month=monthKey(),now=Date.now()){
     if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(month))throw new InputError('Use o mês no formato AAAA-MM.');
@@ -109,8 +118,9 @@ function advanceChallenge(g,c,now){
     const r=c.round;let summary=`Resposta: ${'ABCD'[r.answer]}) ${r.options[r.answer]}\n💡 ${explanationText(r)}`;
     for(const p of c.players){const answer=r.attempts[p.number];if(answer===undefined)continue;const correct=answer===r.answer;
         recordQuizAttempt(g,p.actor,p.name,r,correct,now);
-        const delta=correct?quizPoints(r.difficulty):-quizPenalty(r.difficulty);p.points+=delta;
-        if(correct){p.correct=(p.correct||0)+1;awardQuizPoints(g,p.actor,p.name,now,r);}else penalizeQuizPoints(g,p.actor,p.name,now,r);
+        const result=correct?awardQuizPoints(g,p.actor,p.name,now,r):penalizeQuizPoints(g,p.actor,p.name,now,r,r.priorAccuracy?.[p.number]);
+        const delta=correct?result.awarded:-result.lost;p.points+=delta;
+        if(correct)p.correct=(p.correct||0)+1;
         summary+=`\n${p.name}: ${delta>0?'+':''}${delta} pontos.`;}
     if(c.index===4){c.status='finished';c.finishedAt=now;const [a,b]=c.players;const winner=a.points===b.points?null:a.points>b.points?a:b;
         for(const p of c.players){const stats=g.stats[p.actor] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
@@ -145,6 +155,8 @@ export async function answerChallenge(message,letter,now=Date.now()){
         if(!c.players.some(p=>p.number===number))throw new InputError('Só os dois participantes podem responder.');
         if(c.round.expiresAt<=now)throw new InputError('O tempo desta pergunta acabou. Aguarde a próxima.');
         if(Object.hasOwn(c.round.attempts,number))throw new InputError('Sua resposta já foi registrada.');
+        const actor=c.players.find(p=>p.number===number).actor,stats=g.stats[actor];
+        c.round.priorAccuracy ||= {};c.round.priorAccuracy[number]={correct:stats?.correct||0,attempts:stats?.attempts||0};
         c.round.attempts[number]='ABCD'.indexOf(letter.toUpperCase());
         return Object.keys(c.round.attempts).length===2?advanceChallenge(g,c,now):'✅ Resposta registrada. Aguarde a outra pessoa responder ou o tempo acabar.';});
 }

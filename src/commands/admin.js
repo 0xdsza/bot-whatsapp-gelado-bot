@@ -22,7 +22,7 @@ export function formatAdminList(data) {
     const line=(p,icon)=>{mentions.add(p.jid);return `${icon} @${p.jid.split('@')[0]}`;};
     const superadmins=rows.filter(p=>p.superadmin),quiz=rows.filter(p=>p.quiz);
     const name=String(group.subject||group.name||'Este grupo').replace(/[\r\n*_~`@]/g,'').slice(0,80);
-    const text=`🛡️ *ADMINISTRAÇÃO DO BOT*\n━━━━━━━━━━━━━━━━━━\n🏠 *${name}*\n\n👑 *SUPERADMINS*\n${superadmins.length?superadmins.map(p=>line(p,'👑')).join('\n'):'Nenhum superadmin presente.'}\n✨ Controle completo • Quiz ilimitado\n\n🎓 *ADMINS DO QUIZ*\n${quiz.length?quiz.map(p=>line(p,'🎓')).join('\n'):'Nenhum admin de quiz presente.'}\n🔨 Podem banir e desbanir usuários comuns do bot\n🎁 Podem distribuir *50 usos extras por dia*, como quiserem\n🎯 Cota pessoal: *elo +20 quizzes por dia*\n\n🕛 Limites renovam à meia-noite de Brasília.\n📌 Lista apenas os responsáveis pelo bot presentes neste grupo.`;
+    const text=`🛡️ *ADMINISTRAÇÃO DO BOT*\n━━━━━━━━━━━━━━━━━━\n🏠 *${name}*\n\n👑 *SUPERADMINS*\n${superadmins.length?superadmins.map(p=>line(p,'👑')).join('\n'):'Nenhum superadmin presente.'}\n✨ Controle completo • Quiz ilimitado\n\n🎓 *ADMINS DO QUIZ*\n${quiz.length?quiz.map(p=>line(p,'🎓')).join('\n'):'Nenhum admin de quiz presente.'}\n🔨 Podem banir e desbanir usuários comuns do bot\n⏸️ Podem usar !pausar e !continuar neste grupo\n🎁 Podem distribuir *50 usos extras por dia*, como quiserem\n🎯 Cota pessoal: *elo +20 quizzes por dia*\n\n🕛 Limites renovam à meia-noite de Brasília.\n📌 Lista apenas os responsáveis pelo bot presentes neste grupo.`;
     return {text,mentions:[...mentions]};
 }
 export default async function adminCommand(message,instance) {

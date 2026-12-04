@@ -1,5 +1,5 @@
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from './services/moderationService.js';
-import {isOwner} from './services/permissions.js';
+import {isOwner,isQuizAdmin,botControlCommands} from './services/permissions.js';
 import {prepareMessageIdentity} from './services/messageIdentityService.js';
 import {recordCommandActivity} from './services/activityService.js';
 import express from 'express';
@@ -233,7 +233,7 @@ export async function processMessage(message, instance) {
     // Voto nas enquetes do quiz vira o comando equivalente e segue o mesmo caminho de um comando digitado.
     const pollUpdate=unwrapMessageContent(message.message).pollUpdateMessage;
     if (pollUpdate) {
-        const vote=await quizPollVote(remoteJid,pollUpdate);
+        const vote=await quizPollVote(remoteJid,pollUpdate,message.receivedAt||Date.now());
         if (!vote) return;
         // Só o dono escolhe o destino da Estrela da Sorte; votos de outros são ignorados em silêncio.
         if (vote.starPicker && !isOwner(message)) { try { await prepareMessageIdentity(message, instance); } catch {} if (!isOwner(message)) return; }
@@ -256,7 +256,7 @@ export async function processMessage(message, instance) {
         await recordEvent('info',`!${incomingCommand} — ${reason} — ${remoteJid}`);
     };
     if(administrativeControls.has(incomingCommand)&&!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}
-    const administrativeOverride=administrativeControls.has(incomingCommand)&&isOwner(message);
+    const administrativeOverride=administrativeControls.has(incomingCommand)&&(isOwner(message)||botControlCommands.has(incomingCommand)&&isQuizAdmin(message));
     if (!administrativeOverride&&!(await groupAllows(remoteJid))) {await trace('grupo pausado');return;}
     const relevant=incomingCommand||contentNode.reactionMessage||contentNode.reaction||contentNode.imageMessage||contentNode.videoMessage||contentNode.stickerMessage||contentNode.documentMessage||contentNode.audioMessage||['make','cron','register'].some(type=>getFlow(type,message));
     if(!relevant)return;

@@ -3,7 +3,9 @@ import {messageIdentity,normalizedJid,prepareMessageIdentity} from './messageIde
 import { getGroupMetadata } from './evolutionApi.js';
 export const ownerCommands = new Set(['star', 'clear', 'make', 'pausar', 'continuar', 'retomar', 'bot']);
 export const moderatorCommands = new Set(['ban','desbanir','unban']);
+export const botControlCommands = new Set(['pausar','continuar','retomar','bot']);
 export function isQuizAdmin(message) {return !!messageIdentity(message).phone&&QUIZ_ADMIN_NUMBERS.includes(messageIdentity(message).phone);}
+export const canControlGroup=message=>isOwner(message)||isQuizAdmin(message);
 export const groupAdminCommands = new Set(['everyone', 'cron', 'config']);
 export function isOwner(message) {
     if (message.key?.fromMe === true) return true;
@@ -21,7 +23,7 @@ export async function isGroupAdmin(message, instance) {
     return (group?.participants || []).some(p => [p.id, p.phoneNumber, p.jid, p.lid].filter(Boolean).includes(message.key.participant) && (p.admin === 'admin' || p.admin === 'superadmin' || p.isAdmin === true || p.isSuperAdmin === true));
 }
 export async function authorizeCommand(command, message, instance) {
-    if (ownerCommands.has(command)||moderatorCommands.has(command)) {if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}return isOwner(message)||moderatorCommands.has(command)&&isQuizAdmin(message);}
+    if (ownerCommands.has(command)||moderatorCommands.has(command)) {if(!isOwner(message))try{await prepareMessageIdentity(message,instance);}catch{}return isOwner(message)||(moderatorCommands.has(command)||botControlCommands.has(command))&&isQuizAdmin(message);}
     if (groupAdminCommands.has(command)) {try{return await isGroupAdmin(message, instance);}catch{return false;}}
     return true;
 }
