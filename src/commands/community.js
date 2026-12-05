@@ -9,7 +9,7 @@ import {communityStore} from '../services/communityStore.js';
 import {activateTimedQuiz,resultParts} from '../services/timedQuizService.js';
 import {canGrantQuiz} from '../services/quizAccessService.js';
 import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
-import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,grantQuizUses,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT,QUIZ_MENU_RANKING } from '../services/communityService.js';
+import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,grantQuizUses,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT } from '../services/communityService.js';
 const reply=(message,instance,text)=>sendReply(instance,message.key.remoteJid,text,message.key.id);
 const safe=handler=>async(message,instance,args)=>{try{await handler(message,instance,args);}catch(error){if(error instanceof InputError)await reply(message,instance,error.message);else throw error;}};
 const fullText=message=>message.message?.conversation||message.message?.extendedTextMessage?.text||message.message?.imageMessage?.caption||message.message?.videoMessage?.caption||'';
@@ -128,7 +128,7 @@ async function sendQuizPoll(message,instance,round){
     catch(error){console.error('Falha ao enviar introdução do quiz:',error.response?.data||error.message);return false;}
     try{
         await delay(3000);
-        const sent=await sendPoll(instance,group,quizPollName(round),options);const id=sent?.key?.id;
+        const sent=await sendPoll(instance,group,quizPollName(round),options,{hideParticipantName:true,messageVersion:6});const id=sent?.key?.id;
         if(id&&await attachQuizPoll(group,round.id,id,options))return true;
     }catch(error){
         console.error('Falha ao enviar enquete do quiz:',error.response?.data||error.message);
@@ -139,12 +139,12 @@ async function sendQuizPoll(message,instance,round){
     return true;
 }
 
-// Acerto: texto direto e, em seguida, uma enquete que funciona como botões de "próxima" e "ranking".
+// Acerto: texto direto e, em seguida, uma enquete que funciona como botões de "Nova pergunta".
 async function announceWinner(message,instance,text){
     const group=message.key.remoteJid;
     try{
         await sendMessage(instance,group,text,[],{direct:true});
-        const sent=await sendPoll(instance,group,'Próxima rodada?',[QUIZ_MENU_NEXT,QUIZ_MENU_RANKING]);
+        const sent=await sendPoll(instance,group,'Próxima rodada?',[QUIZ_MENU_NEXT]);
         if(sent?.key?.id){await attachQuizMenu(group,sent.key.id);return;}
     }catch(error){console.error('Falha ao enviar menu do quiz:',error.response?.data||error.message);}
     await reply(message,instance,text+'\nEnvie !quiz para outra rodada.');

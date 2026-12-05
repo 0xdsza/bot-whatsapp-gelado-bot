@@ -62,7 +62,7 @@ export function selectQuizQuestion(recent = [], lastCategory, pick = randomInt) 
     return choices[pick(choices.length)];
 }
 export function formatQuestion(round,now=Date.now()){
-    if(round.timed)return `🧠 *Quiz do grupo*\n\n${round.category} • ${quizDifficulty(round.difficulty)}\n\n${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${round.phase==='preparing'?10:Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Só o primeiro voto conta.\n🏆 Acertos: ${quizPoints(round.difficulty)}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/2))}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/4))}… (mínimo 1). Erro base: −${quizPenalty(round.difficulty)} pts.\n🔒 Resposta e pontuação só após o prazo.`;
+    if(round.timed)return `🧠 *Quiz do grupo*\n\n${round.category} • ${quizDifficulty(round.difficulty)}\n\n${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Number.isFinite(round.expiresAt)?Math.max(0,Math.ceil((round.expiresAt-now)/1000))+' segundos restantes':'6 segundos a partir do primeiro voto'} • Só o primeiro voto conta.\n🏆 Acertos: ${quizPoints(round.difficulty)}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/2))}, ${Math.max(1,Math.floor(quizPoints(round.difficulty)/4))}… (mínimo 1). Erro base: −${quizPenalty(round.difficulty)} pts.\n🔒 Resposta e pontuação só após o prazo.`;
     return `🧠 *Quiz do grupo*\n\n${round.category ? `${round.category} • ${quizDifficulty(round.difficulty)}\n\n` : ''}${round.text}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.\n⏳ ${Math.max(0,Math.ceil((round.expiresAt-now)/1000))} segundos • Uma tentativa por pessoa.\n🏆 Primeiro acerto: +${quizPoints(round.difficulty)} pontos • Erro base: −${quizPenalty(round.difficulty)} pontos.\n!quiz ranking mostra a classificação deste grupo.`;
 }
 // Limite diário por pessoa e grupo: 5 no Ferro e +1 por elo acima. Renova à meia-noite de Brasília.
@@ -85,7 +85,7 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false,
         g.quizFilter=filter;
         if(!unlimited&&!wallet.normal)g.quizDaily.extras[wallet.key]--;
         g.round={...buildQuestion(question,now),createdBy:actor};g.quizDaily.counts[wallet.key]=used+1;
-        if(timed)Object.assign(g.round,{timed:true,phase:'preparing',responses:[]});
+        if(timed)Object.assign(g.round,{timed:true,phase:'preparing',responses:[],expiresAt:null});
         g.quizThemeRun={category:question.category,count:g.quizThemeRun?.category===question.category?g.quizThemeRun.count+1:1};
         g.recent=[...g.recent.filter(id=>id!==question.id),question.id].slice(-quizQuestions.length);
         return {round:g.round,existing:false};
@@ -121,19 +121,19 @@ export async function grantQuizUses(group,actors,amount,now=Date.now(),{grantor,
     });
 }
 export const quizPollOptions=round=>round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`.slice(0,100));
-export const quizPollName=round=>round?.timed?'⏳ Vote em 10 segundos • Só o primeiro voto conta':'🗳️ Escolha sua resposta';
+export const quizPollName=round=>round?.timed?'⏳ 6s após o primeiro voto • Só o primeiro voto conta':'🗳️ Escolha sua resposta';
 export const formatPollIntro=round=>`🧠 ${round.text}`;
 // Liga a enquete enviada à rodada; só vale se a mesma rodada ainda estiver aberta.
 export async function attachQuizPoll(group,roundId,pollId,options){
     if((await store.read()).groups[group]?.round?.timed)return activateTimedQuiz(group,roundId,{id:pollId,options});
     return store.update(s=>{const r=groupState(s,group).round;if(!r||r.id!==roundId||r.status!=='open')return false;r.poll={id:pollId,options};return true;});
 }
-export const QUIZ_MENU_NEXT='▶️ Nova pergunta',QUIZ_MENU_RANKING='🏆 Ver ranking';
+export const QUIZ_MENU_NEXT='▶️ Nova pergunta';
 export async function attachQuizMenu(group,pollId){
-    return store.update(s=>{groupState(s,group).quizMenu={id:pollId,options:[QUIZ_MENU_NEXT,QUIZ_MENU_RANKING]};return true;});
+    return store.update(s=>{groupState(s,group).quizMenu={id:pollId,options:[QUIZ_MENU_NEXT]};return true;});
 }
 // Converte um voto (já descriptografado pela API) no comando equivalente:
-// enquete da rodada -> "quiz X"; enquete de menu -> "quiz" ou "quiz ranking".
+// enquete da rodada -> "quiz X"; enquete de menu -> "quiz".
 export async function quizPollVote(group,update,now=Date.now()){
     const state=await store.read();
     // Enquete do !star: só escolhe o grupo de destino; o dono é conferido no webhook.
@@ -145,12 +145,11 @@ export async function quizPollVote(group,update,now=Date.now()){
     const g=state.groups[group];const round=g?.round;const pollId=update?.pollCreationMessageKey?.id;
     const selected=update?.vote?.selectedOptions||[];
     if(!pollId)return null;
-    const open=round?.status==='open'&&round.expiresAt>now;
+    const open=round?.status==='open'&&(round.timed&&round.phase==='collecting'&&!Number.isFinite(round.expiresAt)||round.expiresAt>now);
     const menu=g?.quizMenu?.id===pollId;
     if(!menu&&!(open&&round.poll?.id===pollId))return null;
     if(selected.length!==1){if(!selected.length&&update.vote?.encPayload&&!menu)console.warn('Voto do quiz sem opção legível; verifique o cache de enquetes do WhatsMiau.');return null;}
     if(menu){
-        if(selected[0]===QUIZ_MENU_RANKING)return {command:'quiz ranking',pollId};
         if(selected[0]===QUIZ_MENU_NEXT&&!open)return {command:'quiz',pollId};
         return null;
     }
@@ -191,7 +190,7 @@ export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
                     for(const part of resultParts(claimed.resultText))await send(instance,group,part,[],{direct:true});
                     await finishTimedResult(group,ready.id,'sent');
                     if(send===sendMessage){
-                        try{const {sendPoll}=await import('./evolutionApi.js');if(sendPoll){const sent=await sendPoll(instance,group,'Próxima rodada?',[QUIZ_MENU_NEXT,QUIZ_MENU_RANKING]);if(sent?.key?.id)await attachQuizMenu(group,sent.key.id);}}catch{await recordEvent('error','Falha no menu após resultado do quiz.');}
+                        try{const {sendPoll}=await import('./evolutionApi.js');if(sendPoll){const sent=await sendPoll(instance,group,'Próxima rodada?',[QUIZ_MENU_NEXT]);if(sent?.key?.id)await attachQuizMenu(group,sent.key.id);}}catch{await recordEvent('error','Falha no menu após resultado do quiz.');}
                     }
                 }catch{await finishTimedResult(group,ready.id,'uncertain');await recordEvent('error','Resultado do quiz com entrega incerta; consulte !quiz resultado.');}
             }

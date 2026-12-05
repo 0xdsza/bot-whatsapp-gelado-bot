@@ -129,7 +129,7 @@ export async function fetchGroups() {
     return groups;
 }
 
-export async function sendPoll(instance,remoteJid,name,values) {
-    const {data}=await api.post(`/v1/message/sendPoll/${encodeURIComponent(process.env.EVOLUTION_INSTANCE||'general')}`,{number:remoteJid,name,values,selectableCount:1});
+export async function sendPoll(instance,remoteJid,name,values,{hideParticipantName=false,messageVersion}={}) {
+    const {data}=await api.post(`/v1/message/sendPoll/${encodeURIComponent(process.env.EVOLUTION_INSTANCE||'general')}`,{number:remoteJid,name,values,selectableCount:1,...(hideParticipantName?{hideParticipantName:true}:{}),...(messageVersion?{messageVersion}:{})});
     return data;
 }

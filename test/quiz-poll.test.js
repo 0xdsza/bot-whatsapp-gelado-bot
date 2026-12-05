@@ -5,7 +5,7 @@ process.env.BOT_DATA_DIR=await fs.mkdtemp(path.join(os.tmpdir(),'bot-quiz-poll-'
 const owner='5522991013760',sent=[],polls=[],order=[];let pollFails=false,directFails=false;
 const reply=async(instance,group,text)=>{sent.push({group,text});order.push('text');return {key:{id:crypto.randomUUID()}};};
 const sendMessage=async(instance,group,text,mentions,options)=>{if(options?.direct&&directFails)throw Error('api offline');sent.push({group,text,direct:!!options?.direct,at:performance.now()});order.push(options?.direct?'direct':'text');return {key:{id:crypto.randomUUID()}};};
-const sendPoll=async(instance,group,name,values)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,id,at:performance.now()});order.push('poll');return {key:{id}};};
+const sendPoll=async(instance,group,name,values,options)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,options,id,at:performance.now()});order.push('poll');return {key:{id}};};
 mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
 const {processMessage}=await import('../src/index.js');
 const {communityStore}=await import('../src/services/communityStore.js');
@@ -20,7 +20,7 @@ test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{rec
 test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async()=>{
     const group='poll@g.us';await run('!quiz','111',group);
     const poll=polls.at(-1);const r=await round(group);
-    assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.match(poll.name,/10 segundos/);
+    assert.deepEqual(poll.options,{hideParticipantName:true,messageVersion:6});assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.match(poll.name,/6s após o primeiro voto/);
     assert.equal(sent.at(-1).text,`🧠 ${r.text}`);
     assert.ok(poll.at-sent.at(-1).at>=2990,'enquete espera 3 segundos após a pergunta');
     assert.deepEqual(r.poll,{id:poll.id,options:poll.values});
@@ -35,14 +35,14 @@ test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async
     await vote('222',group,'OUTRA-ENQUETE',[right]);await vote('222',group,poll.id,[]);await vote('222',group,poll.id,['opção inexistente']);
     assert.equal(sent.length,count,'votos de outras enquetes, removidos ou ilegíveis são ignorados');
     await vote('222',group,poll.id,[right]);await vote('333',group,poll.id,[right]);assert.equal(sent.length,count);
-    const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:r.expiresAt+1});
+    const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:(await round(group)).expiresAt+1});
     assert.match(sent.at(-1).text,/QUEM ACERTOU/);assert.equal(sent.at(-1).direct,true);
     const final=await round(group);assert.equal(final.results.filter(r=>r.correct).length,2);
     assert.equal((await score(group,'111')).points,0);
     assert.equal((await score(group,'333')).points,Math.max(1,Math.floor((await score(group,'222')).points/2)));
-    const menu=polls.at(-1);assert.deepEqual(order.slice(-2),['direct','poll'],'menu vem depois do anúncio');assert.deepEqual(menu.values,['▶️ Nova pergunta','🏆 Ver ranking']);
+    const menu=polls.at(-1);assert.deepEqual(order.slice(-2),['direct','poll'],'menu vem depois do anúncio');assert.deepEqual(menu.values,['▶️ Nova pergunta']);
     const after=sent.length;await vote('333',group,poll.id,[right]);assert.equal(sent.length,after,'rodada encerrada ignora votos');
-    await vote('333',group,menu.id,['🏆 Ver ranking']);assert.match(sent.at(-1).text,/Ranking do quiz/);
+    await vote('333',group,menu.id,['🏆 Ver ranking']);assert.equal(sent.length,after,'ranking removido do menu');
     const previous=(await round(group)).id;await vote('444',group,menu.id,['▶️ Nova pergunta']);
     const next=await round(group);assert.notEqual(next.id,previous);assert.equal(next.status,'open');assert.equal(next.poll.id,polls.at(-1).id);
     const opened=polls.length;await new Promise(resolve=>setTimeout(resolve,1100));await vote('555',group,menu.id,['▶️ Nova pergunta']);
@@ -56,7 +56,7 @@ test('voto de banido é bloqueado e !unban libera',async()=>{
     await processMessage({key:key(owner,group),message:{conversation:'!unban @pessoa'},contextInfo:{mentionedJid:['900004@lid']},pushName:'Dono'},'general');
     assert.equal(await cards.checkBan(['444','900004']),null);
     await vote('444',group,poll.id,[poll.values[r.answer]]);
-    const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:r.expiresAt+1});
+    const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:(await round(group)).expiresAt+1});
     assert.match(sent.at(-1).text,/QUEM ACERTOU/);
 });
 test('falha ao enviar enquete manda a pergunta completa depois da introdução',async()=>{

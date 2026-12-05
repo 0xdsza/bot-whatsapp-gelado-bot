@@ -24,11 +24,12 @@ Não devolve extras já gastos nem recupera dias anteriores. Funciona mesmo com
 o grupo pausado. Repetir a mesma mensagem não renova novamente os usos feitos
 depois do primeiro reset; uma nova mensagem `!zerar` executa uma nova renovação.
 
-### Quiz de 10 segundos e acervo de 1.260 perguntas (04/12/2026)
+### Quiz de 6 segundos após o primeiro voto e acervo de 1.260 perguntas (04/12/2026)
 
-O `!quiz` normal agora prepara a pergunta e abre uma janela de dez segundos
-após a confirmação de envio da enquete. Se o envio da enquete falhar, a pergunta
-completa é enviada em texto e a janela começa após esse envio. Nenhuma resposta
+O `!quiz` normal prepara a pergunta e envia a enquete. A rodada aguarda sem
+prazo até chegar a primeira resposta válida (voto ou `!quiz A`). A partir dela,
+abre uma janela de seis segundos; outros votos não reiniciam o prazo. Se a
+enquete falhar, a mesma regra vale para a pergunta enviada em texto. Nenhuma resposta
 ou pontuação é revelada antes de fechar. O primeiro voto válido fica definitivo,
 mesmo que seja alterado ou removido; telefone e LID verificado compartilham essa
 tentativa. Depois do prazo, novos votos não contam, mesmo que o cliente ainda
@@ -63,11 +64,13 @@ do mesmo assunto. Filtros explícitos por tema não aplicam esse bloqueio. Se o
 ciclo só tiver perguntas inéditas de um tema bloqueado, uma pergunta de outro
 tema já visto quebra a sequência, preservando o restante do histórico.
 
-A integração atual não oferece anonimato validado; as enquetes continuam
-normais e os participantes podem ver votos no WhatsApp. O recurso nativo de
-[ocultar nomes descrito pelo WhatsApp](https://faq.whatsapp.com/796470361614974/?cms_platform=mac-desktop&helpref=platform_switcher)
-não é anunciado como ativo pelo bot. A resposta correta só é divulgada pelo bot
-ao final do prazo, e a tentativa inicial não pode ser trocada.
+A enquete do quiz envia `hideParticipantName: true` e `messageVersion: 6`
+para a API WhatsMiau, que repassa o campo ao protobuf do WhatsApp. Isso solicita
+ocultação dos nomes; a exibição no celular ainda precisa de validação e não
+há promessa de esconder contagens de alternativas. O bot continua identificando
+os votos para pontuar e mostra os participantes no resultado final.
+O menu após o resultado contém somente `▶️ Nova pergunta`; o comando
+`!quiz ranking` continua disponível. A API aceita a enquete de uma opção.
 
 Referências de conferência do conteúdo: [Constituição Federal](https://planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm),
 [IBGE Educa](https://educa.ibge.gov.br/jovens/conheca-o-brasil/territorio/18307-biomas-brasileiros.html),

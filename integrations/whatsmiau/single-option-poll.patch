@@ -1,0 +1,24 @@
+--- a/server/dto/message_more.go
++++ b/server/dto/message_more.go
+@@ -105,7 +105,7 @@
+ 	Number           string                `json:"number,omitempty" validate:"required"`
+ 	Name             string                `json:"name,omitempty" validate:"required"`
+ 	SelectableCount  int                   `json:"selectableCount,omitempty" validate:"min=0,max=10"`
+-	Values           []string              `json:"values,omitempty" validate:"required,min=2,max=10"`
++	Values           []string              `json:"values,omitempty" validate:"required,min=1,max=10"`
+ 	Delay            int                   `json:"delay,omitempty" validate:"omitempty,min=0,max=300000"`
+ 	Quoted           *MessageRequestQuoted `json:"quoted,omitempty"`
+ 	MentionsEveryOne bool                  `json:"mentionsEveryOne,omitempty"`
+--- a/lib/whatsmiau/send_more.go
++++ b/lib/whatsmiau/send_more.go
+@@ -377,8 +377,8 @@
+ }
+ 
+ func (s *Whatsmiau) SendPoll(ctx context.Context, data *SendPollRequest) (*SendPollResponse, error) {
+-	if len(data.Values) < 2 {
+-		return nil, fmt.Errorf("values requires at least 2 options")
++	if len(data.Values) < 1 {
++		return nil, fmt.Errorf("values requires at least 1 option")
+ 	}
+ 
+ 	client, resolved, err := s.loadClientWithJID(ctx, data.InstanceID, data.RemoteJID)

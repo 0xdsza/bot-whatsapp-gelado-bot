@@ -16,18 +16,27 @@ const m=(user='111',group='timed@g.us')=>({key:{id:crypto.randomUUID(),remoteJid
 const state=async group=>(await communityStore.read()).groups[group];
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 
-test('10 segundos começam após a enquete; antes disso não aceita nem revela respostas',async()=>{
+test('aguarda o primeiro voto sem prazo e fecha exatamente seis segundos depois',async()=>{
     const group='clock@g.us',message=m('111',group);
     const {round}=await community.startQuiz(message,now,undefined,{timed:true});
     await assert.rejects(community.answerQuiz(message,'A',now+10),/Aguarde/);
     await timed.activateTimedQuiz(group,round.id,{id:'poll',options:community.quizPollOptions(round)},now+3000);
-    let r=(await state(group)).round;assert.equal(r.expiresAt,now+13000);
-    assert.equal(await timed.activateTimedQuiz(group,round.id,null,now+5000),false,'repetir confirmação não estende prazo');
-    await community.answerQuiz(message,'ABCD'[r.answer],now+12999);
+    assert.equal((await state(group)).round.expiresAt,null);
+    assert.equal(await timed.settleTimedQuiz(group,now+60000),null,'sem votos não encerra');
+    assert.equal(await community.quizPollVote(group,{pollCreationMessageKey:{id:'poll'},vote:{selectedOptions:['inexistente']}},now+60000),null);
+    assert.equal((await state(group)).round.expiresAt,null,'voto inválido não inicia o prazo');
+    assert.equal((await community.quizPollVote(group,{pollCreationMessageKey:{id:'poll'},vote:{selectedOptions:[community.quizPollOptions(round)[0]]}},now+60000)).letter,'A','enquete ainda aceita votos após espera longa');
+    assert.match(community.formatQuestion((await state(group)).round,now+60000),/6 segundos a partir do primeiro voto/);
+    await timed.recoverTimedQuizzes();assert.equal((await state(group)).round.status,'open','reinício preserva espera pelo primeiro voto');
+    assert.equal(await timed.activateTimedQuiz(group,round.id,null,now+5000),false);
+    await community.answerQuiz(message,'ABCD'[round.answer],now+60000);
+    let r=(await state(group)).round;assert.equal(r.expiresAt,now+66000);
     assert.deepEqual((await state(group)).scores,{});
-    await assert.rejects(community.answerQuiz(m('222',group),'A',now+13000),/10 segundos/);
-    assert.equal(await timed.settleTimedQuiz(group,now+12999),null);
-    r=await timed.settleTimedQuiz(group,now+13000);assert.equal(r.results.length,1);
+    await community.answerQuiz(m('222',group),'A',now+65999);
+    assert.equal((await state(group)).round.expiresAt,now+66000,'outros votos não estendem');
+    await assert.rejects(community.answerQuiz(m('333',group),'A',now+66000),/6 segundos/);
+    assert.equal(await timed.settleTimedQuiz(group,now+65999),null);
+    r=await timed.settleTimedQuiz(group,now+66000);assert.equal(r.results.length,2);
     assert.equal(r.results[0].awarded,[4,6,8].find(n=>n===r.results[0].awarded));
 });
 
@@ -76,13 +85,15 @@ test('penalidade por precisão respeita limites, primeira tentativa e degraus de
     assert.equal(accuracyPenalty(25,100),4);assert.equal(accuracyPenalty(0,100),6);
 });
 
-test('temporizador agenda o fechamento aos 10 segundos, sem esperar o intervalo periódico',async t=>{
+test('temporizador agenda o fechamento aos 6 segundos do primeiro voto, sem esperar o intervalo periódico',async t=>{
     t.mock.timers.enable({apis:['Date','setTimeout'],now});
     let calls=0;timed.installQuizScheduler(async()=>{calls++;});
     try{
         const group='timer@g.us';const {round}=await community.startQuiz(m('111',group),now,undefined,{timed:true});
         await timed.activateTimedQuiz(group,round.id,null,now);
-        t.mock.timers.tick(9999);await new Promise(setImmediate);assert.equal(calls,0);
+        t.mock.timers.tick(20000);await new Promise(setImmediate);assert.equal(calls,0);
+        await community.answerQuiz(m('111',group),'A',Date.now());
+        t.mock.timers.tick(5999);await new Promise(setImmediate);assert.equal(calls,0);
         t.mock.timers.tick(1);await new Promise(setImmediate);assert.equal(calls,1);
     }finally{timed.installQuizScheduler(undefined);t.mock.timers.reset();}
 });

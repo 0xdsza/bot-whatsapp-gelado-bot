@@ -100,7 +100,7 @@ export async function runStarTimers({now=Date.now(),send=sendMessage,poll=sendPo
     });
     for(let i=0;i<due;i++){
         const snapshot=await store.read();
-        const active=(await starTargets()).filter(t=>{const g=snapshot.groups[t.jid];return g&&!g.pendingStar&&(g.round?.expiresAt||0)>now-ACTIVE_WINDOW;});
+        const active=(await starTargets()).filter(t=>{const g=snapshot.groups[t.jid];return g&&!g.pendingStar&&(g.round?.expiresAt||g.round?.openedAt||0)>now-ACTIVE_WINDOW;});
         if(!active.length){await recordEvent('info','Estrela da Sorte aleatória sem grupo ativo; pulada.');continue;}
         const target=active[pick(active.length)];await queueStar(target.jid,'aleatória',now);
         await recordEvent('info',`Estrela da Sorte aleatória sorteada para ${target.label}.`);

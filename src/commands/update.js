@@ -1,10 +1,10 @@
 import { sendReply } from '../services/evolutionApi.js';
 
 // Notas da atualização mais recente, exibidas por !update / !novidades.
-export const updateNotes = `📢 *Notas da atualização • 04/12/2026*
+export const updateNotes = `📢 *Notas da atualização • 05/12/2026*
 
-⏱️ *Quiz em 10 segundos*
-• Prazo começa após o envio da enquete. Só o primeiro voto conta.
+⏱️ *Quiz: 6 segundos após o primeiro voto*
+• Prazo começa no primeiro voto válido. Só o primeiro voto conta.
 • Resultado só no fim: primeiro acerto ganha o valor cheio, depois metade sucessiva, com mínimo de 1 ponto.
 • Erros têm desconto extra pela precisão anterior: abaixo de 55% +1; em 45% +2; em 35% +3, e assim por diante.
 • !quiz resultado recupera o resultado; !perfil mostra o desconto extra atual.
@@ -63,8 +63,8 @@ export const updateNotes = `📢 *Notas da atualização • 04/12/2026*
 🗳️ *Quiz por enquete*
 • A pergunta chega em mensagem própria; 3 segundos depois vem a enquete com as alternativas.
 • Vote na enquete ou use !quiz A. Vale o primeiro voto.
-• Erros não geram mensagem; só o acerto é anunciado.
-• Depois do acerto, a enquete "Próxima rodada?" abre outra pergunta ou mostra o ranking.`;
+• Resultado e pontuação são anunciados após o prazo.
+• Depois do resultado, a enquete "Próxima rodada?" abre outra pergunta.`;
 
 const updateCommand = async (message, instance) => {
     await sendReply(instance, message.key.remoteJid, updateNotes, message.key.id);

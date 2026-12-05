@@ -4,12 +4,12 @@ import {recordQuizAttempt,awardQuizPoints,penalizeQuizPoints,explanationText} fr
 import {quizPoints,eloFor} from './quizScoring.js';
 import {serialWork} from './storage.js';
 
-export const QUIZ_WINDOW_MS=10000;
+export const QUIZ_WINDOW_MS=6000;
 let scheduler;
 const timers=new Map();
 export function installQuizScheduler(callback){scheduler=callback;}
 export function scheduleQuizEnd(group,round){
-    if(!scheduler||!round?.timed||round.phase!=='collecting'||round.status!=='open')return;
+    if(!scheduler||!round?.timed||round.phase!=='collecting'||round.status!=='open'||!Number.isFinite(round.expiresAt))return;
     if(timers.get(group)?.id===round.id)return;
     clearTimeout(timers.get(group)?.timer);
     const timer=setTimeout(()=>{timers.delete(group);serialWork(scheduler).catch(e=>console.error('Fechamento do quiz:',e.message));},Math.max(0,round.expiresAt-Date.now()));
@@ -20,7 +20,7 @@ export async function activateTimedQuiz(group,roundId,poll,now=Date.now()){
         const r=groupState(s,group).round;
         if(!r?.timed||r.id!==roundId||r.status!=='open'||r.phase!=='preparing')return null;
         if(poll)r.poll=poll;
-        r.phase='collecting';r.openedAt=now;r.expiresAt=now+QUIZ_WINDOW_MS;return r;
+        r.phase='collecting';r.openedAt=now;r.expiresAt=null;return r;
     });
     if(round)scheduleQuizEnd(group,round);
     return !!round;
@@ -28,9 +28,10 @@ export async function activateTimedQuiz(group,roundId,poll,now=Date.now()){
 export function collectTimedAnswer(round,message,answer,now=Date.now(),g){
     if(round.phase!=='collecting')throw new InputError('⏳ Aguarde o envio da enquete para responder.');
     const at=Number.isFinite(message.receivedAt)&&message.receivedAt<=now?message.receivedAt:now;
-    if(at<round.openedAt||at>=round.expiresAt)throw new InputError('⏰ Os 10 segundos desta rodada já terminaram.');
+    if(at<round.openedAt||(Number.isFinite(round.expiresAt)&&at>=round.expiresAt))throw new InputError('⏰ Os 6 segundos desta rodada já terminaram.');
     const actor=messageActor(message),identity=messageIdentity(message),key=identity.phone?`${identity.phone}@s.whatsapp.net`:actor;
     if(Object.hasOwn(round.attempts,key))throw new InputError('Você já respondeu esta pergunta. Só o primeiro voto conta.');
+    if(!Number.isFinite(round.expiresAt)){round.firstVoteAt=at;round.expiresAt=at+QUIZ_WINDOW_MS;scheduleQuizEnd(message.key.remoteJid,round);}
     round.attempts[key]=answer;
     round.responses ||= [];
     const stats=g?.stats?.[actor];
@@ -40,7 +41,7 @@ export function collectTimedAnswer(round,message,answer,now=Date.now(),g){
 export const timedAward=(base,place)=>Math.max(1,Math.floor(base/2**place));
 export function formatTimedResult(round){
     const correct=round.results.filter(r=>r.correct),wrong=round.results.filter(r=>!r.correct);
-    return `🏁 *RESULTADO DO QUIZ*\n━━━━━━━━━━━━━━━━━━\n\n✅ *Resposta:* ${'ABCD'[round.answer]}) ${round.options[round.answer]}\n💡 ${explanationText(round)}\n\n🏆 *QUEM ACERTOU*\n${correct.length?correct.map((r,i)=>`${['🥇','🥈','🥉'][i]||'✅'} ${r.name} — *+${r.awarded}* pts${r.promoted?' • ⬆️ '+r.elo:''}`).join('\n'):'Ninguém acertou nesta rodada.'}\n\n${wrong.length?'❌ *QUEM ERROU*\n'+wrong.map(r=>`▫️ ${r.name} — −${r.lost} pts`).join('\n')+'\n\n':''}⏱️ ${round.results.length} resposta(s) válida(s) em 10 segundos.\n📌 Só o primeiro voto conta; prêmio pela ordem de chegada ao bot.\n🎮 !quiz para a próxima • !quiz ranking • !quiz resultado`;
+    return `🏁 *RESULTADO DO QUIZ*\n━━━━━━━━━━━━━━━━━━\n\n✅ *Resposta:* ${'ABCD'[round.answer]}) ${round.options[round.answer]}\n💡 ${explanationText(round)}\n\n🏆 *QUEM ACERTOU*\n${correct.length?correct.map((r,i)=>`${['🥇','🥈','🥉'][i]||'✅'} ${r.name} — *+${r.awarded}* pts${r.promoted?' • ⬆️ '+r.elo:''}`).join('\n'):'Ninguém acertou nesta rodada.'}\n\n${wrong.length?'❌ *QUEM ERROU*\n'+wrong.map(r=>`▫️ ${r.name} — −${r.lost} pts`).join('\n')+'\n\n':''}⏱️ ${round.results.length} resposta(s) válida(s) nos 6 segundos após o primeiro voto.\n📌 Só o primeiro voto conta; prêmio pela ordem de chegada ao bot.\n🎮 !quiz para a próxima • !quiz ranking • !quiz resultado`;
 }
 export function resultParts(text){
     const parts=[];let part='';
@@ -50,7 +51,7 @@ export function resultParts(text){
 export async function settleTimedQuiz(group,now=Date.now()){
     return store.update(s=>{
         const g=groupState(s,group),r=g.round;
-        if(!r?.timed||r.status!=='open'||r.phase!=='collecting'||r.expiresAt>now)return null;
+        if(!r?.timed||r.status!=='open'||r.phase!=='collecting'||!Number.isFinite(r.expiresAt)||r.expiresAt>now)return null;
         r.results=[];let place=0;
         for(const response of [...(r.responses||[])].sort((a,b)=>a.at-b.at||a.order-b.order)){
             const correct='ABCD'.indexOf(response.answer)===r.answer;

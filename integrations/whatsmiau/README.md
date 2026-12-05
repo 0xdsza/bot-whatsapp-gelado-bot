@@ -64,3 +64,19 @@ sem `selectedOptions`. Com o patch, o voto chega em `messages.upsert` com
 `message.pollUpdateMessage.vote.selectedOptions` contendo o nome da opção, que o
 bot usa para responder o `!quiz` por enquete. Enquetes enviadas antes do patch
 continuam sem votos legíveis.
+
+### Quiz: nomes ocultos e menu de uma opção (05/12/2026)
+
+O envio do quiz usa os campos já instalados `hideParticipantName: true` e
+`messageVersion: 6`. O teste `tests/poll_features_test.go` confirma que o campo
+chega ao protobuf V6 serializado. Isso não comprova a exibição em cada versão do
+WhatsApp, nem oculta necessariamente a contagem das alternativas. O bot mantém
+identificação para pontuar e publica os nomes no resultado.
+
+`single-option-poll.patch` reduz para uma opção o mínimo aceito pelo DTO e pelo
+serviço de envio, permitindo o menu com apenas “Nova pergunta”. O limite de dez
+opções permanece. `tests/poll_single_option_test.go` cobre a validação do DTO.
+Copiar cada teste ao pacote correspondente do WhatsMiau antes de executar
+`go test ./lib/whatsmiau ./server/dto ./server/controllers`.
+Backup de fonte e binário anterior: `/root/backup-whatsmiau/quiz-first-vote-20261205/`.
+A reversão deve trocar apenas o binário e reiniciar o serviço, preservando o banco.
