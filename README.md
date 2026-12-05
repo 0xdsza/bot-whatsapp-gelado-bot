@@ -1,3 +1,13 @@
+### Próxima rodada por enquete (05/12/2026)
+
+Depois do resultado, o menu é uma enquete com duas opções: **▶️ Nova pergunta**
+e **i miss u**. A primeira abre uma nova pergunta; a segunda é ignorada antes
+de executar comandos, sem responder, consumir usos ou alterar estado.
+A enquete e a pergunta seguinte são enviadas sem menções e sem citar o dono.
+Notificações próprias do WhatsApp continuam dependendo das configurações do cliente.
+`!quiz resultado` pode reenviar a enquete. Botões antigos ainda são reconhecidos
+no grupo e na rodada correspondentes, mas novos menus usam somente enquete.
+
 ### Correção dos saldos antigos de doações (05/12/2026)
 
 Uma migração única coloca os extras antigos sem marcação de doação no prazo de

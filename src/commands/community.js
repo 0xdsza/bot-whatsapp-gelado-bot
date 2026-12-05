@@ -142,7 +142,7 @@ async function sendQuizPoll(message,instance,round){
     return true;
 }
 
-// Acerto: anúncio seguido de um único botão de próxima pergunta.
+// Acerto: anúncio seguido da enquete para a próxima pergunta.
 async function announceWinner(message,instance,text){
     const group=message.key.remoteJid;
     try{

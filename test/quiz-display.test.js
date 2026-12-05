@@ -1,9 +1,9 @@
 import test,{mock} from 'node:test';import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';import os from 'node:os';import path from 'node:path';
 process.env.BOT_DATA_DIR=await fs.mkdtemp(path.join(os.tmpdir(),'quiz-display-'));process.env.BOT_NO_LISTEN='true';
-const replies=[],buttons=[];let fails=false;
+const replies=[],polls=[];let fails=false;
 const send=async(_i,_g,text)=>{replies.push(text);return {key:{id:crypto.randomUUID()}};};
-mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:send,sendMessage:send,sendImage:send,sendSticker:send,sendPoll:send,downloadMedia:async()=>({}),fetchGroups:async()=>[],sendButtons:async(_i,g,description,items)=>{if(fails)throw Error('offline');buttons.push({g,description,items});return {key:{id:'MENU-'+buttons.length}};},getGroupMetadata:async()=>({participants:[]})}});
+mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:send,sendMessage:send,sendImage:send,sendSticker:send,sendPoll:async(_i,g,name,values,...options)=>{if(fails)throw Error('offline');polls.push({g,name,values,options});return {key:{id:'MENU-'+polls.length}};},downloadMedia:async()=>({}),fetchGroups:async()=>[],sendButtons:async(_i,g,description,items)=>{if(fails)throw Error('offline');throw Error('não deve enviar botão');},getGroupMetadata:async()=>({participants:[]})}});
 const {formatQuizExpiry}=await import('../src/services/quizExpiryText.js');
 const {buildQuizReport,formatUsageReport}=await import('../src/services/quizReportService.js');
 const {communityStore}=await import('../src/services/communityStore.js');
@@ -33,21 +33,25 @@ test('perfil mostra tempo restante para extras antigos e para saldo doado',async
     assert.match(replies.at(-1),/Doações: 4 • expiram em \*8min \d\ds\*/);
     assert.match(replies.at(-1),/Outros extras: 3 • expiram em/);
 });
-test('menu tem apenas botão Nova pergunta e clique exige rodada, grupo e referência corretos',async()=>{
-    const group='button@g.us';await communityStore.update(s=>{s.groups[group]={round:{id:'ROUND',status:'answered'}};});
+test('menu é enquete de duas opções sem menção, citação ou botão',async()=>{
+    const group='poll-menu@g.us';await communityStore.update(s=>{s.groups[group]={round:{id:'ROUND',status:'answered'}};});
     assert.equal(await sendQuizNextMenu('general',group,'ROUND'),true);
     const menu=(await communityStore.read()).groups[group].quizMenu;
-    assert.equal(buttons.at(-1).items.length,1);assert.equal(buttons.at(-1).items[0].displayText,'▶️ Nova pergunta');
+    assert.equal(menu.kind,'poll');assert.deepEqual(polls.at(-1).values,['▶️ Nova pergunta','i miss u']);
+    assert.deepEqual(polls.at(-1).options,[]);assert.equal(menu.buttonId,undefined);
+    assert.equal(await sendQuizNextMenu('general',group,'WRONG'),false);
+});
+test('respostas dos botões antigos continuam restritas ao grupo e à rodada',async()=>{
+    const group='old-button@g.us';const menu={id:'OLD',roundId:'ROUND',buttonId:'quiz-next:ROUND',kind:'button'};
+    await communityStore.update(s=>{s.groups[group]={round:{id:'ROUND',status:'answered'},quizMenu:menu};});
     const response={selectedButtonId:menu.buttonId};
     assert.equal((await quizNextButton(group,response,{stanzaId:menu.id})).command,'quiz');
     assert.equal(await quizNextButton('other@g.us',response),null);
     assert.equal(await quizNextButton(group,response,{stanzaId:'WRONG'}),null);
-    assert.equal(await quizNextButton(group,{selectedButtonId:'quiz-next:WRONG'}),null);
     await communityStore.update(s=>{s.groups[group].round={id:'NEXT',status:'open'};});
     assert.equal(await quizNextButton(group,response),null);
-    assert.equal(await sendQuizNextMenu('general',group,'ROUND'),false);
 });
-test('falha do botão oferece !quiz sem publicar enquete invisível de uma opção',async()=>{
+test('falha da enquete oferece !quiz sem mencionar ninguém',async()=>{
     const group='fallback@g.us';await communityStore.update(s=>{s.groups[group]={round:{id:'FALLBACK',status:'answered'}};});
     fails=true;try{assert.equal(await sendQuizNextMenu('general',group,'FALLBACK'),false);}finally{fails=false;}
     assert.match(replies.at(-1),/Nova pergunta: envie \*!quiz\*/);

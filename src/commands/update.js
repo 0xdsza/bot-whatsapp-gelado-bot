@@ -21,7 +21,8 @@ export const updateNotes=`📢 *Notas da atualização • 05/12/2026*
 • !quiz acervo — 1.460 perguntas em 24 temas.
 
 ▶️ *PRÓXIMA PERGUNTA*
-• Depois do resultado, fica um único botão: Nova pergunta.
-• !quiz resultado recupera o último resultado e mostra esse botão novamente.
+• Depois do resultado, uma enquete: ▶️ Nova pergunta / i miss u.
+• Nova pergunta abre outra rodada, sem menções; i miss u não faz nada.
+• !quiz resultado recupera o último resultado e mostra essa enquete novamente.
 • O quiz continua com 6 segundos contados a partir do primeiro voto válido.`;
 export default async function updateCommand(message,instance){await sendReply(instance,message.key.remoteJid,updateNotes,message.key.id);}

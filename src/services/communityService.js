@@ -156,6 +156,7 @@ export async function quizPollVote(group,update,now=Date.now()){
     if(!menu&&!(open&&round.poll?.id===pollId))return null;
     if(selected.length!==1){if(!selected.length&&update.vote?.encPayload&&!menu)console.warn('Voto do quiz sem opção legível; verifique o cache de enquetes do WhatsMiau.');return null;}
     if(menu){
+        if(g.quizMenu.roundId&&g.quizMenu.roundId!==round?.id)return null;
         if(selected[0]===QUIZ_MENU_NEXT&&!open)return {command:'quiz',pollId};
         return null;
     }
@@ -201,7 +202,7 @@ export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
                         for(const part of resultParts(claimed.resultText))await send(instance,group,part,[],{direct:true});
                         await finishTimedResult(group,ready.id,'sent');
                     }catch{await finishTimedResult(group,ready.id,'uncertain');await recordEvent('error','Resultado do quiz com entrega incerta; consulte !quiz resultado.');}
-                    if(send===sendMessage)try{await sendQuizNextMenu(instance,group,ready.id);}catch{await recordEvent('error','Falha no botão após resultado do quiz.');}
+                    if(send===sendMessage)try{await sendQuizNextMenu(instance,group,ready.id);}catch{await recordEvent('error','Falha na enquete após resultado do quiz.');}
                 }
             }
         }
