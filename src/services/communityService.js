@@ -1,3 +1,4 @@
+import {sendQuizNextMenu} from './quizNextMenuService.js';
 import {quizWallet,bindQuizWallet,bindMessageQuizWallet,consumeDonatedQuiz,expireQuizDonations,quizDonationDeadline} from './quizWalletService.js';
 import {canGrantQuiz,isQuizAdmin} from './quizAccessService.js';
 import {isOwner} from './permissions.js';
@@ -151,7 +152,7 @@ export async function quizPollVote(group,update,now=Date.now()){
     const selected=update?.vote?.selectedOptions||[];
     if(!pollId)return null;
     const open=round?.status==='open'&&(round.timed&&round.phase==='collecting'&&!Number.isFinite(round.expiresAt)||round.expiresAt>now);
-    const menu=g?.quizMenu?.id===pollId;
+    const menu=g?.quizMenu?.kind!=='button'&&g?.quizMenu?.id===pollId;
     if(!menu&&!(open&&round.poll?.id===pollId))return null;
     if(selected.length!==1){if(!selected.length&&update.vote?.encPayload&&!menu)console.warn('Voto do quiz sem opção legível; verifique o cache de enquetes do WhatsMiau.');return null;}
     if(menu){
@@ -195,13 +196,13 @@ export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
             const ready=settled||existing.round;
             if(ready.resultDelivery==='pending'){
                 const claimed=await claimTimedResult(group,ready.id);
-                if(claimed)try{
-                    for(const part of resultParts(claimed.resultText))await send(instance,group,part,[],{direct:true});
-                    await finishTimedResult(group,ready.id,'sent');
-                    if(send===sendMessage){
-                        try{const {sendPoll}=await import('./evolutionApi.js');if(sendPoll){const sent=await sendPoll(instance,group,'Próxima rodada?',[QUIZ_MENU_NEXT]);if(sent?.key?.id)await attachQuizMenu(group,sent.key.id);}}catch{await recordEvent('error','Falha no menu após resultado do quiz.');}
-                    }
-                }catch{await finishTimedResult(group,ready.id,'uncertain');await recordEvent('error','Resultado do quiz com entrega incerta; consulte !quiz resultado.');}
+                if(claimed){
+                    try{
+                        for(const part of resultParts(claimed.resultText))await send(instance,group,part,[],{direct:true});
+                        await finishTimedResult(group,ready.id,'sent');
+                    }catch{await finishTimedResult(group,ready.id,'uncertain');await recordEvent('error','Resultado do quiz com entrega incerta; consulte !quiz resultado.');}
+                    if(send===sendMessage)try{await sendQuizNextMenu(instance,group,ready.id);}catch{await recordEvent('error','Falha no botão após resultado do quiz.');}
+                }
             }
         }
         if(!existing.round?.timed&&existing.round?.status==='open'&&existing.round.expiresAt<=now&&await groupAllows(group,'quiz')){

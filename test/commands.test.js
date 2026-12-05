@@ -11,7 +11,7 @@ const messages=[];
 const image=(await sharp({create:{width:20,height:20,channels:3,background:'blue'}}).png().toBuffer()).toString('base64');
 const sent=async(instance,group,text)=>{messages.push({group,text});return {key:{id:'sent-image'}};};
 mock.module('../src/services/evolutionApi.js',{namedExports:{
-    sendMessage:sent,sendReply:sent,sendImage:sent,sendSticker:sent,sendPoll:sent,
+    sendMessage:sent,sendReply:sent,sendImage:sent,sendSticker:sent,sendPoll:sent,sendButtons:sent,
     downloadMedia:async()=>({base64:image,mimetype:'image/png'}),
     getGroupMetadata:async()=>({participants:[{jid:'111@s.whatsapp.net',isAdmin:true},{jid:'222@s.whatsapp.net',isAdmin:false}]}),fetchGroups:async()=>[]
 }});
@@ -146,6 +146,6 @@ test('!perfil mostra só o quiz e !me mantém o perfil completo',async()=>{
 test('!update e !novidades mostram as notas da atualização',async()=>{
     for(const cmd of ['update','novidades']){
         await command({key:{remoteJid:'notes@g.us',id:crypto.randomUUID(),participant:'111@s.whatsapp.net'},message:{conversation:'!'+cmd}},cmd,'general');
-        assert.match(messages.at(-1).text,/Notas da atualização/);assert.match(messages.at(-1).text,/Desafiante 1 começa em 1971/);
+        assert.match(messages.at(-1).text,/Notas da atualização/);assert.match(messages.at(-1).text,/USE A CADA 10 MINUTOS/);assert.match(messages.at(-1).text,/200 PERGUNTAS NOVAS DE DIREITO PENAL/);assert.match(messages.at(-1).text,/minutos e segundos/);
     }
 });

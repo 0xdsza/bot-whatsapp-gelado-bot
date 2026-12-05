@@ -4,7 +4,8 @@ import {messageIdentity} from './messageIdentityService.js';
 import {quizActorPolicy} from './quizAccessService.js';
 
 export const QUIZ_DONATION_IDLE_MS=10*60*1000;
-export const quizDonationDeadline=now=>Math.min(now+QUIZ_DONATION_IDLE_MS,(Math.floor((now-3*3600000)/86400000)+1)*86400000+3*3600000);
+export const quizDailyDeadline=now=>(Math.floor((now-3*3600000)/86400000)+1)*86400000+3*3600000;
+export const quizDonationDeadline=now=>Math.min(now+QUIZ_DONATION_IDLE_MS,quizDailyDeadline(now));
 // Extras anteriores à implantação não têm origem identificável e mantêm a validade antiga.
 export function expireQuizDonations(g,now=Date.now()){
     const d=g.quizDaily;if(!d)return 0;
@@ -44,7 +45,7 @@ export function quizWallet(g,actor,now=Date.now()){
     const extras=rawExtras-expired,donated=donation&&donation.expiresAt>now?Math.min(extras,donation.amount):0;
     const normal=Math.max(0,dailyLimit-used+donationOpenings-spent);
     const available=unlimited?Infinity:bonus?Math.min(normal+extras,Math.max(0,dailyLimit-used)):normal+extras;
-    return {key,elo,used,spent,normal,extras,donated,donationExpiresAt:donated?donation.expiresAt:null,available,unlimited,bonus,dailyLimit};
+    return {key,elo,used,spent,normal,extras,donated,donationExpiresAt:donated?donation.expiresAt:null,dailyExpiresAt:quizDailyDeadline(now),available,unlimited,bonus,dailyLimit};
 }
 export function bindMessageQuizWallet(g,message,now=Date.now()) {
     const identity=messageIdentity(message),actor=messageActor(message);

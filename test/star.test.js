@@ -6,7 +6,7 @@ const owner='5522991013760',sent=[],polls=[],order=[];
 const reply=async(instance,group,text)=>{sent.push({group,text});order.push('text');return {key:{id:crypto.randomUUID()}};};
 const sendMessage=async(instance,group,text,mentions,options)=>{sent.push({group,text,direct:!!options?.direct});order.push(options?.direct?'direct':'text');return {key:{id:crypto.randomUUID()}};};
 const sendPoll=async(instance,group,name,values)=>{const id='POLL-'+polls.length;polls.push({group,name,values,id});order.push('poll');return {key:{id}};};
-mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'}]})}});
+mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendButtons:async()=>({key:{id:crypto.randomUUID()}}),sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'}]})}});
 const {processMessage}=await import('../src/index.js');
 const {communityStore}=await import('../src/services/communityStore.js');
 const ops=await import('../src/services/operationsService.js');

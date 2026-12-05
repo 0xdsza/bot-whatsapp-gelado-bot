@@ -133,3 +133,8 @@ export async function sendPoll(instance,remoteJid,name,values,{hideParticipantNa
     const {data}=await api.post(`/v1/message/sendPoll/${encodeURIComponent(process.env.EVOLUTION_INSTANCE||'general')}`,{number:remoteJid,name,values,selectableCount:1,...(hideParticipantName?{hideParticipantName:true}:{}),...(messageVersion?{messageVersion}:{})});
     return data;
 }
+
+export async function sendButtons(instance,remoteJid,description,buttons){
+    const {data}=await api.post(`/v1/message/sendButtons/${encodeURIComponent(process.env.EVOLUTION_INSTANCE||'general')}`,{number:remoteJid,description,buttons});
+    return data;
+}

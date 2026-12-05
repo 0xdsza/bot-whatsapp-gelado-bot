@@ -1,3 +1,4 @@
+import {sendQuizNextMenu} from '../services/quizNextMenuService.js';
 import {prepareMessageIdentity,resolveGroupIdentity} from '../services/messageIdentityService.js';
 import {setTimeout as delay} from 'node:timers/promises';
 import {quizThemes,quizCatalog} from '../services/learningService.js';
@@ -9,7 +10,7 @@ import {communityStore} from '../services/communityStore.js';
 import {activateTimedQuiz,resultParts} from '../services/timedQuizService.js';
 import {canGrantQuiz} from '../services/quizAccessService.js';
 import { createSchedule,listReminders,cancelReminder } from '../services/cronService.js';
-import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,grantQuizUses,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll,attachQuizMenu,QUIZ_MENU_NEXT } from '../services/communityService.js';
+import { InputError,parsePoll,parseDuration,messageActor,messageMentions,drawWinner,setBirthday,removeBirthday,listBirthdays,startQuiz,grantQuizUses,answerQuiz,quizRanking,stopQuiz,formatQuestion,formatPollIntro,quizPollName,quizPollOptions,attachQuizPoll } from '../services/communityService.js';
 const reply=(message,instance,text)=>sendReply(instance,message.key.remoteJid,text,message.key.id);
 const safe=handler=>async(message,instance,args)=>{try{await handler(message,instance,args);}catch(error){if(error instanceof InputError)await reply(message,instance,error.message);else throw error;}};
 const fullText=message=>message.message?.conversation||message.message?.extendedTextMessage?.text||message.message?.imageMessage?.caption||message.message?.videoMessage?.caption||'';
@@ -74,7 +75,9 @@ export const quizCommand=safe(async(message,instance,args)=>{
     if(action==='resultado'){
         const result=(await communityStore.read()).groups[message.key.remoteJid]?.lastQuizResult;
         if(!result){await reply(message,instance,'Ainda não há resultado de uma rodada de 6 segundos neste grupo.');return;}
-        for(const part of resultParts(result.text))await reply(message,instance,part);return;
+        for(const part of resultParts(result.text))await reply(message,instance,part);
+        const round=(await communityStore.read()).groups[message.key.remoteJid]?.round;
+        await sendQuizNextMenu(instance,message.key.remoteJid,round?.id);return;
     }
     if(action==='parar'){
         if(!isQuizAdmin(message)&&!(await isGroupAdmin(message,instance)))throw new InputError('Apenas administradores do grupo, admins de quiz ou o dono podem parar o quiz.');
@@ -139,13 +142,13 @@ async function sendQuizPoll(message,instance,round){
     return true;
 }
 
-// Acerto: texto direto e, em seguida, uma enquete que funciona como botões de "Nova pergunta".
+// Acerto: anúncio seguido de um único botão de próxima pergunta.
 async function announceWinner(message,instance,text){
     const group=message.key.remoteJid;
     try{
         await sendMessage(instance,group,text,[],{direct:true});
-        const sent=await sendPoll(instance,group,'Próxima rodada?',[QUIZ_MENU_NEXT]);
-        if(sent?.key?.id){await attachQuizMenu(group,sent.key.id);return;}
+        const round=(await communityStore.read()).groups[group]?.round;
+        await sendQuizNextMenu(instance,group,round?.id);return;
     }catch(error){console.error('Falha ao enviar menu do quiz:',error.response?.data||error.message);}
     await reply(message,instance,text+'\nEnvie !quiz para outra rodada.');
 }

@@ -1,3 +1,19 @@
+### Prazo visível e botão de próxima pergunta (05/12/2026)
+
+`!update` e `!novidades` explicam as doações de dez minutos, o exemplo de uso e
+as 200 perguntas novas de Penal. `!perfil` e `!usos` mostram **quanto falta** e
+o horário de vencimento, por exemplo `expiram em 8min 24s (às 12:08:24)`.
+O valor é recalculado em cada consulta. Extras antigos e prêmios com validade
+diária também exibem o tempo até meia-noite, inclusive no relatório do superadmin.
+
+Após o resultado, o bot envia **um único botão de resposta “▶️ Nova pergunta”**
+pela rota `sendButtons` do WhatsMiau. Esse formato substitui a enquete de uma
+opção, cujo envio era aceito pela API sem aparecer no cliente relatado pelo usuário.
+O clique é conferido pelo grupo e pela rodada e segue os limites normais dos
+comandos. `!quiz resultado` recupera o resultado e envia o botão novamente.
+Se a API rejeitar o botão, uma mensagem oferece a alternativa `!quiz`.
+A renderização final no celular requer conferência no cliente do usuário.
+
 ### Doações de quiz: prazo de inatividade (05/12/2026)
 
 Novas doações por `!quiz dar @pessoa N` precisam de uso em até **10 minutos**.
@@ -29,7 +45,7 @@ mostra as quantidades. Há 24 fáceis, 122 médias e 54 difíceis. O tema cobre 
 do crime, aplicação da lei, penas, prescrição e crimes em espécie.
 Referências de revisão em `docs/quiz-direito-penal-references.md`.
 A inclusão preserva pontos, usos, histórico e a rodada atual. O menu após o
-resultado continua com uma única opção marcável: **▶️ Nova pergunta**.
+resultado continua com um único botão: **▶️ Nova pergunta**.
 
 # 🤖 Bot de WhatsApp - Evolution API
 
@@ -102,7 +118,7 @@ para a API WhatsMiau, que repassa o campo ao protobuf do WhatsApp. Isso solicita
 ocultação dos nomes; a exibição no celular ainda precisa de validação e não
 há promessa de esconder contagens de alternativas. O bot continua identificando
 os votos para pontuar e mostra os participantes no resultado final.
-O menu após o resultado contém somente `▶️ Nova pergunta`; o comando
+O menu após o resultado contém somente o botão `▶️ Nova pergunta`; o comando
 `!quiz ranking` continua disponível. A API aceita a enquete de uma opção.
 
 Referências de conferência do conteúdo: [Constituição Federal](https://planalto.gov.br/ccivil_03/constituicao/constituicaocompilado.htm),

@@ -1,3 +1,4 @@
+import {formatQuizExpiry} from '../services/quizExpiryText.js';
 import {learningProfile} from '../services/learningService.js';
 import {userAchievements,titleLine} from '../services/achievementService.js';
 import {accuracyPenalty} from '../services/quizScoring.js';
@@ -21,7 +22,8 @@ const profileCommand = async (message, instance, args = [], commandName) => {
             `🎖️ Elo: *${elo.label}* • ${elo.points} pts • Posição: ${learning.position?learning.position+'º':'—'}`,
             elo.next?`📈 Faltam ${elo.toNext} pts para ${elo.next} (divisão: ${elo.min}–${elo.max})`:'👑 Elo máximo alcançado',
             learning.quizUnlimited?`👑 Superadmin: quiz ilimitado • ${learning.quizzesToday} aberturas hoje`:`🎯 Quizzes hoje: ${learning.quizzesToday}/${learning.quizDailyLimit}${learning.quizBonus?' (+20 do admin)':''} • restam ${left}${learning.quizExtras?` (${learning.quizExtras} extras)`:""} (renova à meia-noite)`,
-            ...(learning.quizDonated?[`🎁 Doações: ${learning.quizDonated} • prazo até ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(learning.quizDonationExpiresAt)} • cada uso renova 10 min`]:[]),
+            ...(learning.quizDonated?[`🎁 Doações: ${learning.quizDonated} • ${formatQuizExpiry(learning.quizDonationExpiresAt,learning.quizSnapshotAt)} • cada uso renova 10 min`]:[]),
+            ...(learning.quizOtherExtras?[`🎁 Outros extras: ${learning.quizOtherExtras} • ${formatQuizExpiry(learning.quizDailyExpiresAt,learning.quizSnapshotAt)} • validade diária`]:[]),
             ...(learning.quizBonus?[`🛡️ Admin do quiz • 🎁 ${learning.quizGrantRemaining}/50 usos extras para distribuir hoje (todos os grupos) • 🔨 Pode banir/desbanir usuários comuns`]:[]),
             ...(learning.quizGameSpent?[`🎲 Usos da cota normal gastos em jogos: ${learning.quizGameSpent}`]:[]),
             `✅ ${learning.score.wins} acertos premiados • ⭐ ${stats?.stars||0} Estrela(s) da Sorte`,

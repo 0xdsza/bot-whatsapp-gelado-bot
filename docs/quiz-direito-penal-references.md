@@ -40,4 +40,4 @@ Dificuldades: 24 fáceis, 122 médias e 54 difíceis. Total: 200.
 - Referências por questão em `v10References`, no próprio arquivo de conteúdo.
 
 A inclusão não executa migração nem reset de pontos, usos ou histórico.
-O menu continua com uma única opção marcável: **▶️ Nova pergunta**.
+O menu continua com um único botão: **▶️ Nova pergunta**.

@@ -1,3 +1,4 @@
+import {formatQuizExpiry} from './quizExpiryText.js';
 import {communityStore,InputError} from './communityStore.js';
 import {getGroupMetadata} from './evolutionApi.js';
 import {normalizedJid} from './messageIdentityService.js';
@@ -41,7 +42,7 @@ export function buildQuizReport(g={},data,now=Date.now()) {
             dailyLimit:wallet.dailyLimit,bonus:wallet.bonus,unlimited:wallet.unlimited,attempts,correct,
             accuracy:attempts?correct/attempts:0,penaltyExtra:accuracyPenalty(correct,attempts)});
     }
-    return {name:safeName(group.subject||group.name)||'Este grupo',date:today,rows};
+    return {name:safeName(group.subject||group.name)||'Este grupo',date:today,asOf:now,dailyExpiresAt:rows.length?quizWallet(copy,rows[0].key,now).dailyExpiresAt:null,rows};
 }
 export async function groupQuizReport(group,instance,now=Date.now()) {
     const [state,data]=await Promise.all([communityStore.read(),getGroupMetadata(instance,group)]);
@@ -57,7 +58,11 @@ export function formatUsageReport(report,rawPage){
     const sorted=[...report.rows].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')||a.key.localeCompare(b.key));
     const p=reportPage(sorted,rawPage);
     if(!p.total)return '📊 Nenhum participante identificado para consultar os usos neste grupo.';
-    const lines=p.rows.map(r=>`${r.unlimited?'👑':r.bonus?'🛡️':'👤'} *${r.name}*\n${r.unlimited?`♾️ Disponíveis: ilimitados • 🧠 Abertos hoje: ${r.used}`:`🎯 Disponíveis: *${r.available}* • 🧠 Abertos hoje: ${r.used}\n📦 Cota: ${r.dailyLimit}${r.bonus?' (elo +20)':''} • 🎁 Extras: ${r.extras}${r.donated?` (${r.donated} doados; expiram às ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(r.donationExpiresAt)})`:""} • 🎮 Cota gasta em jogos: ${r.spent}`}`);
+    const lines=p.rows.map(r=>{
+        const base=`${r.unlimited?'👑':r.bonus?'🛡️':'👤'} *${r.name}*\n${r.unlimited?`♾️ Disponíveis: ilimitados • 🧠 Abertos hoje: ${r.used}`:`🎯 Disponíveis: *${r.available}* • 🧠 Abertos hoje: ${r.used}\n📦 Cota: ${r.dailyLimit}${r.bonus?' (elo +20)':''} • 🎁 Extras: ${r.extras} • 🎮 Cota gasta em jogos: ${r.spent}`}`;
+        const donated=r.donated||0,other=r.extras-donated,asOf=report.asOf??Date.now();
+        return base+(donated?`\n⏳ ${donated} doados • ${formatQuizExpiry(r.donationExpiresAt,asOf)}`:'')+(other>0&&report.dailyExpiresAt?`\n⏳ ${other} extras diários • ${formatQuizExpiry(report.dailyExpiresAt,asOf)}`:'');
+    });
     return `📊 *USOS DE QUIZ DO GRUPO*\n🏠 ${report.name} • ${report.date.split('-').reverse().join('/')}\n━━━━━━━━━━━━━━━━━━\n\n${lines.join('\n\n')}\n\n📄 Página ${p.page}/${p.pages} • ${p.total} participantes\n${p.page<p.pages?`➡️ !usos ${p.page+1}\n`:''}🕛 Cotas renovam à meia-noite de Brasília.\n📌 Só este grupo. Consultar não gasta usos; valores consideram jogos, extras e !zerar.`;
 }
 export function formatAccuracyReport(report,rawPage){

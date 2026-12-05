@@ -1,3 +1,4 @@
+import {quizNextButton} from './services/quizNextMenuService.js';
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from './services/moderationService.js';
 import {isOwner,isQuizAdmin,botControlCommands} from './services/permissions.js';
 import {prepareMessageIdentity,messageIdentity} from './services/messageIdentityService.js';
@@ -241,6 +242,12 @@ export async function processMessage(message, instance) {
         message.message={conversation:`!${vote.command}`};
         message.quizPollId=vote.pollId;
         verifiedPollAnswer=!!vote.letter;
+    }
+    const buttonContent=unwrapMessageContent(message.message);
+    if(buttonContent.buttonsResponseMessage){
+        const next=await quizNextButton(remoteJid,buttonContent.buttonsResponseMessage,message.contextInfo?.stanzaId?message.contextInfo:buttonContent.buttonsResponseMessage.contextInfo);
+        if(!next)return;
+        message.message={conversation:'!quiz'};message.quizPollId=next.pollId;
     }
     const contentNode=unwrapMessageContent(message.message);
     const incomingText=getMessageText(contentNode).trim();

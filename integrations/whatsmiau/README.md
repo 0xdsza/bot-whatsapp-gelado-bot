@@ -80,3 +80,13 @@ Copiar cada teste ao pacote correspondente do WhatsMiau antes de executar
 `go test ./lib/whatsmiau ./server/dto ./server/controllers`.
 Backup de fonte e binário anterior: `/root/backup-whatsmiau/quiz-first-vote-20261205/`.
 A reversão deve trocar apenas o binário e reiniciar o serviço, preservando o banco.
+
+### Menu de próxima pergunta com botão único (05/12/2026)
+
+O cliente do usuário não exibiu a enquete com uma opção, apesar da aceitação
+pela API. O bot passou a usar a rota existente `/v1/message/sendButtons/:instance`
+com um botão `reply`. A implementação instalada usa `ButtonsMessage` dentro de
+`DocumentWithCaptionMessage` e nós adicionais de `native_flow` para renderização.
+O webhook já fornece `buttonsResponseMessage.selectedButtonId`; o bot valida
+esse ID contra a rodada e o grupo antes de abrir uma nova pergunta. Nenhuma
+alteração adicional no serviço WhatsMiau foi necessária para usar essa rota.

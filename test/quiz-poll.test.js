@@ -6,7 +6,8 @@ const owner='5522991013760',sent=[],polls=[],order=[];let pollFails=false,direct
 const reply=async(instance,group,text)=>{sent.push({group,text});order.push('text');return {key:{id:crypto.randomUUID()}};};
 const sendMessage=async(instance,group,text,mentions,options)=>{if(options?.direct&&directFails)throw Error('api offline');sent.push({group,text,direct:!!options?.direct,at:performance.now()});order.push(options?.direct?'direct':'text');return {key:{id:crypto.randomUUID()}};};
 const sendPoll=async(instance,group,name,values,options)=>{if(pollFails)throw Error('api offline');const id='POLL-'+polls.length;polls.push({group,name,values,options,id,at:performance.now()});order.push('poll');return {key:{id}};};
-mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
+const sendButtons=async(instance,group,name,buttons)=>{const id='BUTTON-'+polls.length;polls.push({group,name,buttons,values:buttons.map(b=>b.displayText),id,kind:'button'});order.push('buttons');return {key:{id}};};
+mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendButtons,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
 const {processMessage}=await import('../src/index.js');
 const {communityStore}=await import('../src/services/communityStore.js');
 const cards=await import('../src/services/imageRankService.js');
@@ -40,10 +41,12 @@ test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async
     const final=await round(group);assert.equal(final.results.filter(r=>r.correct).length,2);
     assert.equal((await score(group,'111')).points,0);
     assert.equal((await score(group,'333')).points,Math.max(1,Math.floor((await score(group,'222')).points/2)));
-    const menu=polls.at(-1);assert.deepEqual(order.slice(-2),['direct','poll'],'menu vem depois do anúncio');assert.deepEqual(menu.values,['▶️ Nova pergunta']);
+    const menu=polls.at(-1);assert.deepEqual(order.slice(-2),['direct','buttons'],'menu vem depois do anúncio');assert.deepEqual(menu.values,['▶️ Nova pergunta']);
     const after=sent.length;await vote('333',group,poll.id,[right]);assert.equal(sent.length,after,'rodada encerrada ignora votos');
     await vote('333',group,menu.id,['🏆 Ver ranking']);assert.equal(sent.length,after,'ranking removido do menu');
-    const previous=(await round(group)).id;await vote('444',group,menu.id,['▶️ Nova pergunta']);
+    assert.equal(menu.kind,'button');assert.equal(menu.buttons.length,1);
+    const previous=(await round(group)).id;
+    await processMessage({key:key('444',group),message:{buttonsResponseMessage:{selectedButtonId:menu.buttons[0].id,contextInfo:{stanzaId:menu.id}}},pushName:'Pessoa 444'},'general');
     const next=await round(group);assert.notEqual(next.id,previous);assert.equal(next.status,'open');assert.equal(next.poll.id,polls.at(-1).id);
     const opened=polls.length;await new Promise(resolve=>setTimeout(resolve,1100));await vote('555',group,menu.id,['▶️ Nova pergunta']);
     assert.equal(polls.length,opened,'menu não abre outra rodada enquanto há pergunta aberta');
