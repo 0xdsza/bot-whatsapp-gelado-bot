@@ -1,6 +1,11 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 05/12/2026*
 
+🔄 *ROTAÇÃO DAS PERGUNTAS*
+• Perguntas inéditas neste grupo vêm primeiro, respeitando tema e dificuldade.
+• Depois que todas as disponíveis já passaram, vêm as que estão há mais tempo sem aparecer.
+• O histórico guarda a última abertura e a quantidade de usos por pergunta, mesmo após reiniciar o bot ou trocar o filtro.
+
 🎁 *QUIZZES DOADOS: USE A CADA 10 MINUTOS*
 • Recebeu uma doação? Abra uma pergunta em até 10 minutos.
 • Os doados são usados primeiro. Cada nova pergunta aberta com um deles renova os 10 minutos dos doados restantes.

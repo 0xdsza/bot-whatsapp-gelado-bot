@@ -1,3 +1,4 @@
+import {ensureQuizQuestionHistory,recordQuizQuestionAsked,rotationPriorityPool} from './quizRotationService.js';
 import {quizWallet,bindMessageQuizWallet} from './quizWalletService.js';
 import {recordAchievement} from './achievementService.js';
 import {quizDifficulty,quizPoints,quizPenalty,accuracyPenalty} from './quizScoring.js';
@@ -23,12 +24,12 @@ export function quizFilter({theme,difficulty}={}){
     return filter;
 }
 const questionPool=filter=>quizQuestions.filter(q=>(!filter?.category||q.category===filter.category)&&(!filter?.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty)));
-export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[],themeRun){
+export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[],themeRun,history){
     const all=questionPool(filter).filter(q=>!excluded.includes(q.id));if(!all.length)throw new InputError('Não há perguntas para esse filtro.');
-    const unseen=all.filter(q=>!recent.includes(q.id));let pool=unseen.length?unseen:all;
+    const unseen=all.filter(q=>!recent.includes(q.id));let pool=history?rotationPriorityPool(all,history):unseen.length?unseen:all;
     if(!filter.category&&themeRun?.count>=2){
         const others=pool.filter(q=>q.category!==themeRun.category);
-        const fallback=all.filter(q=>q.category!==themeRun.category);
+        const fallback=history?[]:all.filter(q=>q.category!==themeRun.category);
         if(others.length||fallback.length)pool=others.length?others:fallback;
     }
     const categories=[...new Set(pool.map(q=>q.category))];const other=categories.filter(c=>c!==lastCategory);const topics=other.length?other:categories;
@@ -126,7 +127,7 @@ function advanceChallenge(g,c,now){
         for(const p of c.players){const stats=g.stats[p.actor] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
         return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nAcertos: fácil +${quizPoints('Fácil')}, médio +${quizPoints('Médio')}, difícil +${quizPoints('Difícil')}. Erros: fácil −${quizPenalty('Fácil')}, médio −${quizPenalty('Médio')}, difícil −${quizPenalty('Difícil')}. Os mesmos valores entram no elo do quiz e na temporada.`;
     }
-    c.index++;c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[c.index]),now);
+    c.index++;c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[c.index]),now);recordQuizQuestionAsked(g,c.round.questionId,now,'challenge');
     return summary+'\n\n'+formatChallenge(c,now);
 }
 export async function inviteChallenge(message,target,now=Date.now()){
@@ -144,8 +145,8 @@ export async function acceptChallenge(message,now=Date.now()){
         if(!c||c.status!=='invited'||c.expiresAt<=now)throw new InputError('Não há convite válido neste grupo.');
         if(c.players[1].number!==number)throw new InputError('Este desafio não é para você.');
         c.players[1].actor=messageActor(message);c.players[1].name=displayName(message);c.status='playing';c.index=0;c.questionIds=[];
-        let category;for(let i=0;i<5;i++){const q=selectLearningQuestion(g.recent,category,{},randomInt,c.questionIds);c.questionIds.push(q.id);category=q.category;}
-        g.recent=[...g.recent,...c.questionIds].slice(-quizQuestions.length);c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[0]),now);c.expiresAt=now+10*60000;
+        let category;for(let i=0;i<5;i++){const q=selectLearningQuestion(g.recent,category,{},randomInt,c.questionIds,undefined,ensureQuizQuestionHistory(g));c.questionIds.push(q.id);category=q.category;}
+        c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[0]),now);recordQuizQuestionAsked(g,c.round.questionId,now,'challenge');c.expiresAt=now+10*60000;
         return formatChallenge(c,now);});
 }
 export async function answerChallenge(message,letter,now=Date.now()){

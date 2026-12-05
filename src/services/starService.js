@@ -1,3 +1,4 @@
+import {ensureQuizQuestionHistory,recordQuizQuestionAsked} from './quizRotationService.js';
 // Estrela da Sorte: um quiz difícil que vale pontos em dobro, sem gastar o limite diário.
 // Cai 2x por dia em um grupo ativo sorteado, ou quando o dono usa !star.
 import {randomInt} from 'node:crypto';
@@ -58,9 +59,9 @@ export async function openStarRound(group,now=Date.now()){
     return store.update(s=>{
         const g=groupState(s,group);
         if(!g.pendingStar||g.round?.status==='open')return null;
-        const question=selectLearningQuestion(g.recent,g.round?.category,{difficulty:'Difícil'});
+        const question=selectLearningQuestion(g.recent,g.round?.category,{difficulty:'Difícil'},undefined,[],undefined,ensureQuizQuestionHistory(g));
         g.round={...buildQuestion(question,now,STAR_DURATION),star:true,multiplier:STAR_MULTIPLIER,createdBy:'estrela',starBy:g.pendingStar.by};
-        g.recent=[...g.recent,question.id].slice(-quizQuestions.length);
+        recordQuizQuestionAsked(g,question.id,now,'star');g.recent=g.recent.slice(-quizQuestions.length);
         delete g.pendingStar;
         return g.round;
     });

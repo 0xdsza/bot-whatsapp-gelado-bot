@@ -1,3 +1,4 @@
+import {ensureQuizQuestionHistory,recordQuizQuestionAsked} from './quizRotationService.js';
 import {sendQuizNextMenu} from './quizNextMenuService.js';
 import {quizWallet,bindQuizWallet,bindMessageQuizWallet,consumeDonatedQuiz,expireQuizDonations,quizDonationDeadline} from './quizWalletService.js';
 import {canGrantQuiz,isQuizAdmin} from './quizAccessService.js';
@@ -80,15 +81,14 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false,
         if(!unlimited&&wallet.available<1)throw new InputError(`🚫 Você já abriu ${used} de ${wallet.dailyLimit} quizzes hoje (${elo.label}${wallet.bonus?' + 20 do admin':''}).\nO limite renova à meia-noite. Cada elo acima dá +1 quiz por dia.`);
         const previous=g.quizFilter||{};
         const filter=options?quizFilter({theme:options.theme===undefined?previous.category:options.theme||undefined,difficulty:options.difficulty===undefined?previous.difficulty:options.difficulty||undefined}):previous;
-        const question=selectLearningQuestion(g.recent,g.round?.category,filter,undefined,[],timed&&!filter.category?g.quizThemeRun:undefined);
-        const pool=quizQuestions.filter(q=>(!filter.category||q.category===filter.category)&&(!filter.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty)));
-        if(pool.every(q=>g.recent.includes(q.id)))g.recent=g.recent.filter(id=>!pool.some(q=>q.id===id));
+        const question=selectLearningQuestion(g.recent,g.round?.category,filter,undefined,[],timed&&!filter.category?g.quizThemeRun:undefined,ensureQuizQuestionHistory(g));
         g.quizFilter=filter;
         if(!unlimited&&!consumeDonatedQuiz(g,actor,now)&&!wallet.normal)g.quizDaily.extras[wallet.key]--;
         g.round={...buildQuestion(question,now),createdBy:actor};g.quizDaily.counts[wallet.key]=used+1;
         if(timed)Object.assign(g.round,{timed:true,phase:'preparing',responses:[],expiresAt:null});
         g.quizThemeRun={category:question.category,count:g.quizThemeRun?.category===question.category?g.quizThemeRun.count+1:1};
-        g.recent=[...g.recent.filter(id=>id!==question.id),question.id].slice(-quizQuestions.length);
+        recordQuizQuestionAsked(g,question.id,now,'quiz');
+        g.recent=g.recent.slice(-quizQuestions.length);
         return {round:g.round,existing:false};
     });
 }
@@ -229,7 +229,7 @@ export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
 export async function recoverCommunityTimers(){
     const uncertain=await recoverTimedQuizzes();
     if(uncertain)await recordEvent('error',`${uncertain} resultado(s) de quiz com entrega incerta após reinício; use !quiz resultado.`);
-    const count=await store.update(s=>{let count=0;for(const group of Object.values(s.groups))for(const delivery of Object.values(group.birthdayDelivery||{}))if(delivery.state==='sending'){delivery.state='uncertain';count++;}return count;});
+    const count=await store.update(s=>{let count=0;for(const group of Object.values(s.groups)){ensureQuizQuestionHistory(group);for(const delivery of Object.values(group.birthdayDelivery||{}))if(delivery.state==='sending'){delivery.state='uncertain';count++;}}return count;});
     if(count)await recordEvent('error',`${count} aviso(s) de aniversário estavam em envio no reinício. Confira a entrega antes de reenviar.`);
     return count;
 }

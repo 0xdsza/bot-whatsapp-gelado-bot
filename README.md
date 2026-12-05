@@ -1,3 +1,31 @@
+### Rotação persistente das perguntas (05/12/2026)
+
+A seleção do quiz, da Estrela e das perguntas planejadas para desafios passa a
+consultar um histórico permanente por pergunta **dentro de cada grupo**:
+
+1. Primeiro, perguntas nunca abertas no grupo, dentro do tema/dificuldade escolhidos.
+2. Quando todas as elegíveis já foram usadas, as de abertura mais antiga.
+3. Empates mantêm sorteio e variedade de temas quando há alternativas equivalentes.
+
+A prioridade de inéditas e antiguidade vem antes da variedade: se só restarem
+inéditas de um tema, esse tema pode continuar saindo, em vez de repetir outra
+pergunta apenas para variar. Filtros explícitos continuam sendo respeitados.
+Trocar filtro, esgotar um tema ou reiniciar o serviço não apaga esse histórico.
+Revisões pessoais continuam repetindo intencionalmente questões erradas.
+
+`quizQuestionHistory` no estado do grupo guarda, por ID, `lastAskedAt` (milissegundos
+UTC da última abertura), `timesAsked` (aberturas contabilizadas nesta versão),
+`lastMode` e `legacySeen`. A gravação é atômica junto da abertura e do consumo de
+uso. Consultar uma rodada já aberta não aumenta a contagem. Em desafios, somente
+cada pergunta efetivamente aberta é registrada, não as cinco de uma vez.
+
+A migração aproveita os IDs da lista `recent` e o horário salvo da rodada atual,
+quando disponível. Não inventa datas nem contagens antigas: uma ocorrência
+legada sem data fica marcada como já vista e com data nula. Esses registros só
+voltam após as inéditas e antes dos que já têm data desta versão. Registros
+antigos que já foram removidos pelo algoritmo anterior não são recuperáveis
+pelo estado atual. Pontos, usos, carteiras e histórico pessoal são preservados.
+
 ### Prazo visível e botão de próxima pergunta (05/12/2026)
 
 `!update` e `!novidades` explicam as doações de dez minutos, o exemplo de uso e
