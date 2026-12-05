@@ -9,9 +9,10 @@ export const updateNotes = `📢 *Notas da atualização • 05/12/2026*
 • Erros têm desconto extra pela precisão anterior: abaixo de 55% +1; em 45% +2; em 35% +3, e assim por diante.
 • !quiz resultado recupera o resultado; !perfil mostra o desconto extra atual.
 
-📚 *240 perguntas novas: 1.260 no acervo*
-• 80 de Política e Ciências Sociais, 60 de História do Brasil, 60 gerais com foco no Brasil e 40 de Filosofia.
-• !quiz tema politica / historiabrasil / filosofia; !quiz acervo lista os 23 temas e quantidades.
+📚 *200 perguntas de Direito Penal: 1.460 no acervo*
+• Aplicação da lei penal, teoria do crime, penas e crimes em espécie, com explicação e artigo do CP.
+• !quiz tema penal; !quiz acervo lista os 24 temas e quantidades.
+• Após o resultado, marque somente ▶️ Nova pergunta para continuar.
 • Aleatório: no máximo duas perguntas seguidas do mesmo tema.
 
 🛡️ Admin do quiz também pode usar !pausar e !continuar no próprio grupo.

@@ -1,3 +1,4 @@
+import {v10Questions} from './quizQuestionsV10.js';
 import {v8Questions} from './quizQuestionsV8.js';
 import {v9Questions} from './quizQuestionsV9.js';
 // Perguntas autorais; alternativas embaralhadas a cada rodada.
@@ -2968,4 +2969,4 @@ export const quizQuestions = [
     ],
     "answer": 0
   }
-].concat(v6Questions,v7Questions,v8Questions,v9Questions);
+].concat(v6Questions,v7Questions,v8Questions,v9Questions,v10Questions);

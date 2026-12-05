@@ -6,14 +6,14 @@ import {quizQuestions} from '../src/content/quizQuestions.js';
 const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const correct=prefix=>{const q=v8Questions.find(q=>q.text.startsWith(prefix));assert.ok(q,prefix);return q.options[q.answer];};
 test('mais 400 perguntas inéditas em texto, exatamente 20 por cada um dos 20 temas existentes',()=>{
-    const old=quizQuestions.filter(q=>!q.id.startsWith('v8-')&&!q.id.startsWith('v9-')),oldTexts=new Set(old.map(q=>normalize(q.text))),oldCategories=new Set(old.map(q=>q.category));
-    assert.equal(old.length,620);assert.equal(quizQuestions.length,1260);assert.equal(v8Questions.length,400);assert.equal(new Set(v8Questions.map(q=>normalize(q.text))).size,400);
+    const old=quizQuestions.filter(q=>!q.id.startsWith('v8-')&&!q.id.startsWith('v9-')&&!q.id.startsWith('v10-')),oldTexts=new Set(old.map(q=>normalize(q.text))),oldCategories=new Set(old.map(q=>q.category));
+    assert.equal(old.length,620);assert.equal(quizQuestions.length,1460);assert.equal(v8Questions.length,400);assert.equal(new Set(v8Questions.map(q=>normalize(q.text))).size,400);
     const count={};
     for(const q of v8Questions){assert.ok(!oldTexts.has(normalize(q.text)),q.text);assert.ok(oldCategories.has(q.category));count[q.category]=(count[q.category]||0)+1;
         assert.equal(q.options.length,4);assert.equal(new Set(q.options.map(v=>v.normalize('NFKC').trim().toLowerCase())).size,4,q.text);assert.ok(q.options[q.answer]);assert.ok(q.options.every(v=>v.length<=97));assert.ok(['Fácil','Médio','Difícil'].includes(q.difficulty));assert.ok(v8Explanations[q.id]?.length>=20,q.id);
     }
     assert.equal(Object.keys(count).length,20);for(const n of Object.values(count))assert.equal(n,20);
-    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,1260);
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,1460);
 });
 test('gabaritos novos de programação conferem pela execução real do JavaScript',()=>{
     const cases=[

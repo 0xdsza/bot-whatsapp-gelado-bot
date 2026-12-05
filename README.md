@@ -1,3 +1,14 @@
+### Direito Penal: 200 perguntas novas (05/12/2026)
+
+O acervo tem **1.460 perguntas em 24 temas**, incluindo **200 de Direito Penal
+brasileiro**, com quatro alternativas, explicação e referência ao artigo do
+Código Penal. Use `!quiz tema penal` ou `!quiz tema direitopenal`; `!quiz acervo`
+mostra as quantidades. Há 24 fáceis, 122 médias e 54 difíceis. O tema cobre teoria
+do crime, aplicação da lei, penas, prescrição e crimes em espécie.
+Referências de revisão em `docs/quiz-direito-penal-references.md`.
+A inclusão preserva pontos, usos, histórico e a rodada atual. O menu após o
+resultado continua com uma única opção marcável: **▶️ Nova pergunta**.
+
 # 🤖 Bot de WhatsApp - Evolution API
 
 `!usos` mostra os usos disponíveis, aberturas do dia, cota do elo, extras e
