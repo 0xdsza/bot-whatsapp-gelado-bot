@@ -6,7 +6,22 @@ import {quizActorPolicy} from './quizAccessService.js';
 export const QUIZ_DONATION_IDLE_MS=10*60*1000;
 export const quizDailyDeadline=now=>(Math.floor((now-3*3600000)/86400000)+1)*86400000+3*3600000;
 export const quizDonationDeadline=now=>Math.min(now+QUIZ_DONATION_IDLE_MS,quizDailyDeadline(now));
-// Extras anteriores à implantação não têm origem identificável e mantêm a validade antiga.
+// Migrar uma vez os extras anteriores à regra, somente onde não há histórico de jogos.
+export function migrateLegacyQuizDonations(g,now=Date.now()){
+    if(g.quizLegacyDonationMigrationVersion===1)return 0;
+    g.quizLegacyDonationMigrationVersion=1;
+    const d=g.quizDaily,today=new Date(now-3*3600000).toISOString().slice(0,10);
+    if(!d||d.date!==today||g.quizGameReceipts?.length)return 0;
+    expireQuizDonations(g,now);let migrated=0;
+    for(const [key,amount] of Object.entries(d.extras||{})){
+        const prior=d.donations?.[key],untracked=amount-(prior?.amount||0);
+        if(untracked<=0)continue;
+        d.donations ||= {};
+        d.donations[key]={amount,expiresAt:quizDonationDeadline(now)};
+        migrated+=untracked;
+    }
+    return migrated;
+}
 export function expireQuizDonations(g,now=Date.now()){
     const d=g.quizDaily;if(!d)return 0;
     let expired=0;

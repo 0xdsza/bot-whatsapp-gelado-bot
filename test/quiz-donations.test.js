@@ -88,3 +88,20 @@ test('requisição inválida não renova prazo e grupos pausados também perdem 
     await runCommunityTimers({now:now+10*minute,send});
     assert.equal((await state(group)).quizDaily.extras[actor],0);
 });
+test('migração de extras antigos sem jogos inicia dez minutos, conserva a quantidade e não renova em reinício',async()=>{
+    const {migrateLegacyQuizDonations}=await import('../src/services/quizWalletService.js');
+    const g={scores:{},quizDaily:{date:'2026-12-05',counts:{[actor]:50},extras:{[actor]:113}}};
+    assert.equal(migrateLegacyQuizDonations(g,now),113);
+    assert.equal(quizWallet(g,actor,now).donated,113);assert.equal(quizWallet(g,actor,now).donationExpiresAt,now+10*minute);
+    assert.equal(migrateLegacyQuizDonations(g,now+9*minute),0);
+    assert.equal(quizWallet(g,actor,now+9*minute).donationExpiresAt,now+10*minute);
+    assert.equal(quizWallet(g,actor,now+10*minute).extras,0);
+});
+test('migração não transforma prêmios, saldos de outro dia ou doações vencidas em novo presente',async()=>{
+    const {migrateLegacyQuizDonations}=await import('../src/services/quizWalletService.js');
+    const games={scores:{},quizDaily:{date:'2026-12-05',counts:{},extras:{[actor]:7}},quizGameReceipts:[{id:'game',text:'Ganhou'}]};
+    assert.equal(migrateLegacyQuizDonations(games,now),0);assert.equal(quizWallet(games,actor,now).donated,0);assert.equal(quizWallet(games,actor,now).extras,7);
+    const old={quizDaily:{date:'2026-12-04',counts:{},extras:{[actor]:7}}};assert.equal(migrateLegacyQuizDonations(old,now),0);
+    const expired={quizDaily:{date:'2026-12-05',counts:{},extras:{[actor]:3},donations:{[actor]:{amount:3,expiresAt:now}}}};
+    assert.equal(migrateLegacyQuizDonations(expired,now),0);assert.equal(expired.quizDaily.extras[actor],0);
+});

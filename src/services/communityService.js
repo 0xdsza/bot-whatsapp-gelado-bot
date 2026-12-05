@@ -1,6 +1,6 @@
 import {ensureQuizQuestionHistory,recordQuizQuestionAsked} from './quizRotationService.js';
 import {sendQuizNextMenu} from './quizNextMenuService.js';
-import {quizWallet,bindQuizWallet,bindMessageQuizWallet,consumeDonatedQuiz,expireQuizDonations,quizDonationDeadline} from './quizWalletService.js';
+import {quizWallet,bindQuizWallet,bindMessageQuizWallet,consumeDonatedQuiz,expireQuizDonations,quizDonationDeadline,migrateLegacyQuizDonations} from './quizWalletService.js';
 import {canGrantQuiz,isQuizAdmin} from './quizAccessService.js';
 import {isOwner} from './permissions.js';
 import {messageIdentity} from './messageIdentityService.js';
@@ -229,7 +229,7 @@ export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
 export async function recoverCommunityTimers(){
     const uncertain=await recoverTimedQuizzes();
     if(uncertain)await recordEvent('error',`${uncertain} resultado(s) de quiz com entrega incerta após reinício; use !quiz resultado.`);
-    const count=await store.update(s=>{let count=0;for(const group of Object.values(s.groups)){ensureQuizQuestionHistory(group);for(const delivery of Object.values(group.birthdayDelivery||{}))if(delivery.state==='sending'){delivery.state='uncertain';count++;}}return count;});
+    const count=await store.update(s=>{let count=0;for(const group of Object.values(s.groups)){ensureQuizQuestionHistory(group);migrateLegacyQuizDonations(group);for(const delivery of Object.values(group.birthdayDelivery||{}))if(delivery.state==='sending'){delivery.state='uncertain';count++;}}return count;});
     if(count)await recordEvent('error',`${count} aviso(s) de aniversário estavam em envio no reinício. Confira a entrega antes de reenviar.`);
     return count;
 }

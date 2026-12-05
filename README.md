@@ -1,3 +1,13 @@
+### Correção dos saldos antigos de doações (05/12/2026)
+
+Uma migração única coloca os extras antigos sem marcação de doação no prazo de
+10 minutos **somente em grupos sem histórico de jogos**. O prazo começa na
+migração, sem reduzir quantidades de imediato, e é renovado pelo uso normal de
+um quiz doado. A migração não reinicia prazos já vencidos, não altera a cota
+normal e não se repete após reiniciar o bot. Saldos de outro dia não são migrados.
+Grupos com histórico de jogos conservam os extras sem origem identificada para
+não expirar prêmios por suposição. Novas doações já têm controle próprio.
+
 ### Rotação persistente das perguntas (05/12/2026)
 
 A seleção do quiz, da Estrela e das perguntas planejadas para desafios passa a
