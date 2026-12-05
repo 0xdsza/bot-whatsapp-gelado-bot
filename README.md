@@ -1,3 +1,25 @@
+### Doações de quiz: prazo de inatividade (05/12/2026)
+
+Novas doações por `!quiz dar @pessoa N` precisam de uso em até **10 minutos**.
+Os usos doados são consumidos antes da cota normal. Cada abertura de uma nova
+pergunta com um uso doado renova o prazo do saldo doado restante por mais dez
+minutos. Ao completar dez minutos sem esse uso, todo o saldo doado restante
+expira. A validade continua limitada à meia-noite de Brasília.
+
+Exemplo: recebeu 10 usos às 14h; abriu uma pergunta às 14h08; os 9 restantes
+passam a vencer às 14h18. Sem nova abertura antes desse horário, os 9 expiram.
+Uma nova doação soma ao saldo doado ainda válido e reinicia seu prazo.
+`!perfil` e `!usos` mostram quantidade doada e horário de vencimento. Consultas,
+respostas, tentativas de abrir uma rodada já existente e apostas não renovam o
+prazo. Débitos em jogos consomem o saldo como antes, sem renovar a validade.
+Prêmios de jogos continuam com validade diária e não recebem o prazo de inatividade.
+
+O controle é persistente e compartilhado por telefone/LID verificado no mesmo
+grupo. Limites dos admins e orçamentos de distribuição são preservados.
+`!zerar` renova a cota sem revalidar doações. Extras existentes antes da mudança,
+sem informação de origem, conservam a validade anterior; não se tenta adivinhar
+quais foram doados ou ganhos. Nenhum ponto, histórico ou saldo é resetado.
+
 ### Direito Penal: 200 perguntas novas (05/12/2026)
 
 O acervo tem **1.460 perguntas em 24 temas**, incluindo **200 de Direito Penal
@@ -456,7 +478,7 @@ O ban impede comandos, respostas de quiz/desafio, reações de votação e conti
 
 A pausa usa a mesma permissão persistente do painel; temporizadores e agendamentos continuam respeitando grupos pausados. As listas de comandos desabilitados de cada grupo não são substituídas ao pausar ou retomar. Não há reset de pontos ou saldos nesta atualização.
 
-O superadmin pode usar `!quiz dar @pessoa 5` para conceder de 1 a 100 usos extras por comando, acumulando até 1000 extras disponíveis por pessoa. O saldo vale no grupo atual até meia-noite de Brasília, persiste entre reinícios e aparece no `!perfil`. Os extras são consumidos depois do limite normal do elo; consultar ou responder uma rodada não consome usos.
+O superadmin pode usar `!quiz dar @pessoa 5` para conceder usos extras. Novas doações são consumidas antes da cota normal e expiram após dez minutos sem nova abertura com uso doado, com renovação a cada uso e limite à meia-noite de Brasília. O saldo é por grupo, persiste entre reinícios e aparece no `!perfil`. Prêmios de jogos conservam a validade diária. Consultar ou responder uma rodada não consome usos nem renova a doação.
 
 ### Jogos valendo usos de quiz e 400 perguntas (02/12/2026)
 

@@ -15,7 +15,7 @@ const cards=await import('../src/services/imageRankService.js');
 const a=['111@s.whatsapp.net','900111@lid'],b=['222@s.whatsapp.net','900222@lid'];
 const now=Date.parse('2026-12-02T14:00:00Z'),id=()=>crypto.randomUUID();
 const state=async group=>(await communityStore.read()).groups[group];
-const balance=async(group,actor=a[0])=>quizWallet(await state(group),actor).available;
+const balance=async(group,actor=a[0])=>quizWallet(await state(group),actor,now).available;
 const solo=(group,options={})=>games.playQuizSolo({group,actors:a,game:'dado',choice:'1',amount:1,id:id(),now,pick:()=>2,...options});
 const challenge=(group,options={})=>games.startQuizDuel({group,actors:a,targetActors:b,game:'jokenpo',choice:'pedra',amount:2,id:id(),now,...options});
 const finish=(group,options={})=>games.finishQuizDuel({group,actors:b,game:'jokenpo',id:id(),now:now+1,pick:()=>1,...options});

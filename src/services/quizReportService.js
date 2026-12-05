@@ -31,13 +31,13 @@ export function buildQuizReport(g={},data,now=Date.now()) {
     const rows=[];
     for(const member of members.values()){
         const aliases=[member.key,...[...member.aliases].filter(id=>id!==member.key)];
-        bindQuizWallet(copy,aliases);
-        const wallet=quizWallet(copy,member.key);
+        bindQuizWallet(copy,aliases,now);
+        const wallet=quizWallet(copy,member.key,now);
         const stats=aliases.map(id=>g.stats?.[id]).filter(Boolean);
         const attempts=stats.reduce((n,s)=>n+(s.attempts||0),0),correct=stats.reduce((n,s)=>n+(s.correct||0),0);
         const score=aliases.map(id=>g.scores?.[id]).find(s=>s?.name);
         const name=safeName(stats.find(s=>s.name)?.name||score?.name||member.name)||`Contato ${member.key.split('@')[0]}`;
-        rows.push({key:member.key,name,available:wallet.available,used:wallet.used,spent:wallet.spent,extras:wallet.extras,
+        rows.push({key:member.key,name,available:wallet.available,used:wallet.used,spent:wallet.spent,extras:wallet.extras,donated:wallet.donated,donationExpiresAt:wallet.donationExpiresAt,
             dailyLimit:wallet.dailyLimit,bonus:wallet.bonus,unlimited:wallet.unlimited,attempts,correct,
             accuracy:attempts?correct/attempts:0,penaltyExtra:accuracyPenalty(correct,attempts)});
     }
@@ -57,7 +57,7 @@ export function formatUsageReport(report,rawPage){
     const sorted=[...report.rows].sort((a,b)=>a.name.localeCompare(b.name,'pt-BR')||a.key.localeCompare(b.key));
     const p=reportPage(sorted,rawPage);
     if(!p.total)return '📊 Nenhum participante identificado para consultar os usos neste grupo.';
-    const lines=p.rows.map(r=>`${r.unlimited?'👑':r.bonus?'🛡️':'👤'} *${r.name}*\n${r.unlimited?`♾️ Disponíveis: ilimitados • 🧠 Abertos hoje: ${r.used}`:`🎯 Disponíveis: *${r.available}* • 🧠 Abertos hoje: ${r.used}\n📦 Cota: ${r.dailyLimit}${r.bonus?' (elo +20)':''} • 🎁 Extras: ${r.extras} • 🎮 Cota gasta em jogos: ${r.spent}`}`);
+    const lines=p.rows.map(r=>`${r.unlimited?'👑':r.bonus?'🛡️':'👤'} *${r.name}*\n${r.unlimited?`♾️ Disponíveis: ilimitados • 🧠 Abertos hoje: ${r.used}`:`🎯 Disponíveis: *${r.available}* • 🧠 Abertos hoje: ${r.used}\n📦 Cota: ${r.dailyLimit}${r.bonus?' (elo +20)':''} • 🎁 Extras: ${r.extras}${r.donated?` (${r.donated} doados; expiram às ${new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(r.donationExpiresAt)})`:""} • 🎮 Cota gasta em jogos: ${r.spent}`}`);
     return `📊 *USOS DE QUIZ DO GRUPO*\n🏠 ${report.name} • ${report.date.split('-').reverse().join('/')}\n━━━━━━━━━━━━━━━━━━\n\n${lines.join('\n\n')}\n\n📄 Página ${p.page}/${p.pages} • ${p.total} participantes\n${p.page<p.pages?`➡️ !usos ${p.page+1}\n`:''}🕛 Cotas renovam à meia-noite de Brasília.\n📌 Só este grupo. Consultar não gasta usos; valores consideram jogos, extras e !zerar.`;
 }
 export function formatAccuracyReport(report,rawPage){

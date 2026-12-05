@@ -1,4 +1,4 @@
-import {quizWallet,bindQuizWallet,bindMessageQuizWallet} from './quizWalletService.js';
+import {quizWallet,bindQuizWallet,bindMessageQuizWallet,consumeDonatedQuiz,expireQuizDonations,quizDonationDeadline} from './quizWalletService.js';
 import {canGrantQuiz,isQuizAdmin} from './quizAccessService.js';
 import {isOwner} from './permissions.js';
 import {messageIdentity} from './messageIdentityService.js';
@@ -73,8 +73,8 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false,
         if(g.round?.status==='open'&&g.round.expiresAt>now)return {round:g.round,existing:true};
         const actor=messageActor(message),today=brazilDay(now);
         if(g.quizDaily?.date!==today)g.quizDaily={date:today,counts:{}};
-        bindMessageQuizWallet(g,message);
-        const wallet=quizWallet(g,actor),elo=wallet.elo,used=wallet.used;
+        bindMessageQuizWallet(g,message,now);
+        const wallet=quizWallet(g,actor,now),elo=wallet.elo,used=wallet.used;
         unlimited ||= wallet.unlimited;
         if(!unlimited&&wallet.available<1)throw new InputError(`🚫 Você já abriu ${used} de ${wallet.dailyLimit} quizzes hoje (${elo.label}${wallet.bonus?' + 20 do admin':''}).\nO limite renova à meia-noite. Cada elo acima dá +1 quiz por dia.`);
         const previous=g.quizFilter||{};
@@ -83,7 +83,7 @@ export async function startQuiz(message,now=Date.now(),options,{unlimited=false,
         const pool=quizQuestions.filter(q=>(!filter.category||q.category===filter.category)&&(!filter.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty)));
         if(pool.every(q=>g.recent.includes(q.id)))g.recent=g.recent.filter(id=>!pool.some(q=>q.id===id));
         g.quizFilter=filter;
-        if(!unlimited&&!wallet.normal)g.quizDaily.extras[wallet.key]--;
+        if(!unlimited&&!consumeDonatedQuiz(g,actor,now)&&!wallet.normal)g.quizDaily.extras[wallet.key]--;
         g.round={...buildQuestion(question,now),createdBy:actor};g.quizDaily.counts[wallet.key]=used+1;
         if(timed)Object.assign(g.round,{timed:true,phase:'preparing',responses:[],expiresAt:null});
         g.quizThemeRun={category:question.category,count:g.quizThemeRun?.category===question.category?g.quizThemeRun.count+1:1};
@@ -112,10 +112,15 @@ export async function grantQuizUses(group,actors,amount,now=Date.now(),{grantor,
         const g=groupState(s,group),today=brazilDay(now);
         if(g.quizDaily?.date!==today)g.quizDaily={date:today,counts:{}};
         const daily=g.quizDaily;
+        expireQuizDonations(g,now);
+        const previous=requestId&&daily.donationReceipts?.find(r=>r.id===requestId);
+        if(previous)return previous.total;
         const total=[...new Set(actors.map(actor=>quizExtraKey(daily,actor)))].reduce((sum,k)=>sum+(daily.extras?.[k]||0),0)+amount;
         if(!Number.isSafeInteger(total))throw new InputError('O saldo excede a precisão numérica suportada.');
         if(!owner&&total>1000)throw new InputError('O saldo de extras não pode passar de 1000 usos por pessoa.');
-        const key=bindQuizWallet(g,actors);daily.extras[key]=total;
+        const key=bindQuizWallet(g,actors,now);daily.extras[key]=total;
+        daily.donations[key]={amount:(daily.donations[key]?.amount||0)+amount,expiresAt:quizDonationDeadline(now)};
+        if(requestId){daily.donationReceipts ||= [];daily.donationReceipts.push({id:requestId,total});}
         if(grants){grants.count++;grants.used+=amount;grants.receipts.push({id:requestId,total,amount});}
         return total;
     });
@@ -178,7 +183,11 @@ export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
 export async function quizRanking(group){return Object.values((await store.read()).groups[group]?.scores||{}).map(s=>({...s,points:Math.max(0,s.points),elo:eloFor(s.points).label})).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);}
 export async function stopQuiz(group){return store.update(s=>{const r=groupState(s,group).round;if(!r||r.status!=='open')throw new InputError('Não há rodada aberta.');r.status='cancelled';});}
 export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
-    const snapshot=await store.read();const date=brazilDate(now);const instance=process.env.EVOLUTION_INSTANCE||'general';
+    let snapshot=await store.read();
+    if(Object.values(snapshot.groups).some(g=>Object.values(g.quizDaily?.donations||{}).some(d=>d.expiresAt<=now))){
+        await store.update(s=>{for(const g of Object.values(s.groups))expireQuizDonations(g,now);});snapshot=await store.read();
+    }
+    const date=brazilDate(now);const instance=process.env.EVOLUTION_INSTANCE||'general';
     for(const [group,existing]of Object.entries(snapshot.groups)){
         if(existing.round?.timed&&await groupAllows(group,'quiz')){
             scheduleQuizEnd(group,existing.round);

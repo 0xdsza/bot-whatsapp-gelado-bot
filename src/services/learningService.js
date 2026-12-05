@@ -84,11 +84,11 @@ export const brazilDay=(now=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZo
 export async function learningProfile(message,now=Date.now()){
     return store.update(s=>{const g=groupState(s,message.key.remoteJid);closeSeasons(g,now);const actor=messageActor(message);const stats=g.stats[actor];const ranking=sorted(g.scores);const position=ranking.findIndex(x=>x.actor===actor);
         if(g.quizDaily?.date!==brazilDay(now))g.quizDaily={date:brazilDay(now),counts:{}};
-        bindMessageQuizWallet(g,message);
-        const score=g.scores[actor]||{points:0,wins:0};const wallet=quizWallet(g,actor);const daily=wallet.used;
+        bindMessageQuizWallet(g,message,now);
+        const score=g.scores[actor]||{points:0,wins:0};const wallet=quizWallet(g,actor,now);const daily=wallet.used;
         const grants=s.quizGrants?.date===brazilDay(now)?s.quizGrants.actors[wallet.key.split('@')[0]]:null;
         const quizGrantRemaining=wallet.bonus?Math.max(0,50-(grants?.used??(grants?.count||0)*5)):null;
-        return {score,elo:wallet.elo,quizUnlimited:wallet.unlimited,quizDailyLimit:wallet.dailyLimit,quizBonus:wallet.bonus,quizGrantRemaining,quizzesToday:daily,quizExtras:wallet.extras,quizRemaining:wallet.available,quizGameSpent:wallet.spent,position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
+        return {score,elo:wallet.elo,quizUnlimited:wallet.unlimited,quizDailyLimit:wallet.dailyLimit,quizBonus:wallet.bonus,quizGrantRemaining,quizzesToday:daily,quizExtras:wallet.extras,quizDonated:wallet.donated,quizDonationExpiresAt:wallet.donationExpiresAt,quizRemaining:wallet.available,quizGameSpent:wallet.spent,position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
 }
 export async function startReview(message,now=Date.now()){
     return store.update(s=>{const g=groupState(s,message.key.remoteJid),actor=messageActor(message);const review=g.reviews[actor] ||= {wrongIds:[],recent:[],round:null};

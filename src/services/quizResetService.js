@@ -14,7 +14,7 @@ export async function resetDailyQuizUses(message,instance,now=Date.now()) {
         const daily=g.quizDaily,id=`${instance}:${message.key.id}`;
         daily.resetReceipts ||= [];
         if(daily.resetReceipts.includes(id))return false;
-        daily.counts={};daily.gameSpent={};
+        daily.counts={};daily.gameSpent={};daily.donationOpenings={};
         daily.resetReceipts.push(id);daily.resetReceipts=daily.resetReceipts.slice(-1000);
         return true;
     });

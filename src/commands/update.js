@@ -3,6 +3,11 @@ import { sendReply } from '../services/evolutionApi.js';
 // Notas da atualização mais recente, exibidas por !update / !novidades.
 export const updateNotes = `📢 *Notas da atualização • 05/12/2026*
 
+🎁 *Doações de quiz: use a cada 10 minutos*
+• Os doados são usados primeiro. Cada nova pergunta aberta renova o prazo dos doados restantes.
+• Dez minutos sem esse uso expiram todo o saldo doado restante; também vale o limite da meia-noite.
+• !perfil e !usos mostram o vencimento. Extras ganhos em jogos mantêm a validade diária.
+
 ⏱️ *Quiz: 6 segundos após o primeiro voto*
 • Prazo começa no primeiro voto válido. Só o primeiro voto conta.
 • Resultado só no fim: primeiro acerto ganha o valor cheio, depois metade sucessiva, com mínimo de 1 ponto.

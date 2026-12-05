@@ -32,35 +32,35 @@ export function resolveQuizDuel(game,first,second,pick=randomInt){
     const roll=String(pick(1,7));return {winner:roll===first?0:roll===second?1:null,text:`🎲 Dado: ${roll} • escolhas: ${first} × ${second}`};
 }
 function dailyGroup(s,group,now){const g=groupState(s,group);if(g.quizDaily?.date!==brazilDay(now))g.quizDaily={date:brazilDay(now),counts:{}};return g;}
-function requireBalance(g,actor,amount){const w=quizWallet(g,actor);if(w.available<amount)throw new InputError(`Saldo insuficiente: ${w.available} uso(s) de quiz disponível(is).`);}
+function requireBalance(g,actor,amount,now){const w=quizWallet(g,actor,now);if(w.available<amount)throw new InputError(`Saldo insuficiente: ${w.available} uso(s) de quiz disponível(is).`);}
 function receipt(g,id,fn){
     g.quizGameReceipts ||= [];const previous=g.quizGameReceipts.find(r=>r.id===id);if(previous)return previous.text;
     const text=fn();g.quizGameReceipts.push({id,text});g.quizGameReceipts=g.quizGameReceipts.slice(-200);return text;
 }
 export async function playQuizSolo({group,actors,game,choice,amount,id,now=Date.now(),pick=randomInt}){
     validateQuizGame(game,choice,amount);if(!quizSoloGames.has(game))throw new InputError('Este jogo exige um adversário.');
-    return store.update(s=>{const g=dailyGroup(s,group,now),actor=bindQuizWallet(g,actors);
-        return receipt(g,id,()=>{requireBalance(g,actor,amount);const result=resolveQuizSolo(game,choice,amount,pick);
-            if(result.delta<0)debitQuizUses(g,actor,-result.delta);else if(result.delta>0)creditQuizUses(g,actor,result.delta);
+    return store.update(s=>{const g=dailyGroup(s,group,now),actor=bindQuizWallet(g,actors,now);
+        return receipt(g,id,()=>{requireBalance(g,actor,amount,now);const result=resolveQuizSolo(game,choice,amount,pick);
+            if(result.delta<0)debitQuizUses(g,actor,-result.delta,now);else if(result.delta>0)creditQuizUses(g,actor,result.delta);
             recordAchievement(g,actor,{id,type:'game',now});
-            return `${result.text}\n${result.delta>0?`🏆 Ganhou ${result.delta}`:result.delta<0?`💸 Perdeu ${-result.delta}`:'🤝 Empate: nenhum'} uso(s) de quiz.\nSaldo: ${quizBalanceText(quizWallet(g,actor))} • válido até meia-noite neste grupo.`;
+            return `${result.text}\n${result.delta>0?`🏆 Ganhou ${result.delta}`:result.delta<0?`💸 Perdeu ${-result.delta}`:'🤝 Empate: nenhum'} uso(s) de quiz.\nSaldo: ${quizBalanceText(quizWallet(g,actor,now))} • válido até meia-noite neste grupo.`;
         });
     });
 }
 export async function startQuizDuel({group,actors,targetActors,game,choice,amount,id,now=Date.now()}){
     validateQuizGame(game,choice,amount);if(!quizDuelGames.has(game))throw new InputError('Este jogo é contra o bot.');
-    return store.update(s=>{const g=dailyGroup(s,group,now),actor=bindQuizWallet(g,actors),target=bindQuizWallet(g,targetActors);
+    return store.update(s=>{const g=dailyGroup(s,group,now),actor=bindQuizWallet(g,actors,now),target=bindQuizWallet(g,targetActors,now);
         if(actor===target)throw new InputError('Você não pode duelar consigo mesmo.');
         return receipt(g,id,()=>{
             if(g.quizDuel?.expiresAt>now&&g.quizDuel.date===brazilDay(now))throw new InputError('Já existe um duelo valendo quiz aberto neste grupo.');
-            requireBalance(g,actor,amount);requireBalance(g,target,amount);
+            requireBalance(g,actor,amount,now);requireBalance(g,target,amount,now);
             g.quizDuel={game,actor,target,choice,amount,date:brazilDay(now),expiresAt:now+300000};
             return `⚔️ Duelo valendo ${amount} uso(s) de quiz! Escolha do desafiante registrada.\n@${target.split('@')[0]}, aceite em até 5 minutos com !${game} aceitar${['duel','jokenpo'].includes(game)?'':` ${game==='dueldado'?'1–6':'par/impar'}`} quiz.\n${game==='jokenpo'?'Sua mão será sorteada ao aceitar, para não haver vantagem por ver a escolha no grupo.\n':''}O perdedor transfere ${amount} uso(s) ao vencedor. Empate devolve a aposta.\nCancelar: !${game} cancelar quiz`;
         });
     });
 }
 export async function finishQuizDuel({group,actors,game,choice,cancel=false,id,now=Date.now(),pick=randomInt}){
-    return store.update(s=>{const g=dailyGroup(s,group,now),actor=bindQuizWallet(g,actors);
+    return store.update(s=>{const g=dailyGroup(s,group,now),actor=bindQuizWallet(g,actors,now);
         return receipt(g,id,()=>{
             const duel=g.quizDuel;if(!duel||duel.game!==game)throw new InputError('Não há duelo de quiz deste jogo aberto.');
             if(duel.expiresAt<=now||duel.date!==brazilDay(now)){delete g.quizDuel;return '⌛ Duelo expirado. Nenhum uso de quiz foi transferido.';}
@@ -69,14 +69,14 @@ export async function finishQuizDuel({group,actors,game,choice,cancel=false,id,n
             if(game==='jokenpo'&&choice!==undefined)throw new InputError('No jokenpô valendo quiz, sua mão é sorteada ao aceitar: !jokenpo aceitar quiz');
             if(!['duel','jokenpo'].includes(game))validateQuizGame(game,choice,duel.amount);
             if(['parimpar','dueldado'].includes(game)&&choice===duel.choice)throw new InputError('Escolha uma opção diferente do desafiante.');
-            if(quizWallet(g,duel.actor).available<duel.amount||quizWallet(g,duel.target).available<duel.amount){delete g.quizDuel;return '❌ Duelo cancelado por saldo insuficiente. Nenhum uso foi transferido.';}
+            if(quizWallet(g,duel.actor,now).available<duel.amount||quizWallet(g,duel.target,now).available<duel.amount){delete g.quizDuel;return '❌ Duelo cancelado por saldo insuficiente. Nenhum uso foi transferido.';}
             const result=resolveQuizDuel(game,duel.choice,game==='jokenpo'?choices.jokenpo[pick(0,3)]:choice,pick);
             delete g.quizDuel;
             for(const participant of [duel.actor,duel.target])recordAchievement(g,participant,{id,type:'game',now});
             if(result.winner===null)return `${result.text}\n🤝 Empate! Nenhum uso de quiz foi transferido.`;
             const players=[duel.actor,duel.target],winner=players[result.winner],loser=players[1-result.winner];
-            debitQuizUses(g,loser,duel.amount);creditQuizUses(g,winner,duel.amount);
-            return `${result.text}\n🏆 @${winner.split('@')[0]} venceu e recebeu ${duel.amount} uso(s) de quiz de @${loser.split('@')[0]}.\nSaldo do vencedor: ${quizBalanceText(quizWallet(g,winner))} • do perdedor: ${quizBalanceText(quizWallet(g,loser))}.`;
+            debitQuizUses(g,loser,duel.amount,now);creditQuizUses(g,winner,duel.amount);
+            return `${result.text}\n🏆 @${winner.split('@')[0]} venceu e recebeu ${duel.amount} uso(s) de quiz de @${loser.split('@')[0]}.\nSaldo do vencedor: ${quizBalanceText(quizWallet(g,winner,now))} • do perdedor: ${quizBalanceText(quizWallet(g,loser,now))}.`;
         });
     });
 }

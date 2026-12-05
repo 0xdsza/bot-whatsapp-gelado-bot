@@ -66,7 +66,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
         if(!target.matched)throw new InputError('A pessoa mencionada precisa estar neste grupo.');
         const actors=[`${target.phone}@s.whatsapp.net`,...target.aliases.filter(id=>id!==target.phone).map(id=>`${id}@lid`)];
         const remaining=await grantQuizUses(message.key.remoteJid,actors,Number(args[2]),Date.now(),{grantor:message,requestId:`${instance}:${message.key.remoteJid}:${message.key.id}`});
-        await sendMessage(instance,message.key.remoteJid,`✅ @${target.phone} recebeu ${Number(args[2])} usos extras de !quiz.\nSaldo extra: ${remaining}. Válido neste grupo até meia-noite de Brasília.`,[`${target.phone}@s.whatsapp.net`]);return;
+        await sendMessage(instance,message.key.remoteJid,`✅ @${target.phone} recebeu ${Number(args[2])} usos extras de !quiz.\nSaldo extra: ${remaining}.\n⏳ Use um quiz doado em até 10 minutos e continue usando ao menos um a cada 10 minutos. Sem uso nesse prazo, todos os doados restantes expiram.\nOs doados são usados primeiro; também expiram à meia-noite neste grupo.`,[`${target.phone}@s.whatsapp.net`]);return;
     }
     if(action==='ranking'){
         const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${i+1}. ${s.name} — ${s.elo} • ${s.points} pts (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
