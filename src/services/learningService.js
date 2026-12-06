@@ -29,15 +29,25 @@ export function quizFilter({theme,difficulty}={}){
 const questionPool=filter=>quizQuestions.filter(q=>(!filter?.category||q.category===filter.category)&&(!filter?.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty)));
 export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[],themeRun,history){
     const all=questionPool(filter).filter(q=>!excluded.includes(q.id));if(!all.length)throw new InputError('Não há perguntas para esse filtro.');
-    const unseen=all.filter(q=>!recent.includes(q.id));let pool=history?rotationPriorityPool(all,history):unseen.length?unseen:all;
+    const seen=q=>history?(history[q.id]?.legacySeen||Number.isFinite(history[q.id]?.lastAskedAt)):recent.includes(q.id);
+    const unseen=all.filter(q=>!seen(q)),base=unseen.length?unseen:all;
+    let topics=[...new Set(base.map(q=>q.category))];
     if(!filter.category&&themeRun?.count>=2){
-        const others=pool.filter(q=>q.category!==themeRun.category);
-        const fallback=history?[]:all.filter(q=>q.category!==themeRun.category);
-        if(others.length||fallback.length)pool=others.length?others:fallback;
+        const others=topics.filter(c=>c!==themeRun.category);
+        const fallback=history?[]:[...new Set(all.map(q=>q.category))].filter(c=>c!==themeRun.category);
+        if(others.length||fallback.length)topics=others.length?others:fallback;
     }
-    const categories=[...new Set(pool.map(q=>q.category))];const other=categories.filter(c=>c!==lastCategory);const topics=other.length?other:categories;
-    const category=topics[pick(topics.length)],options=pool.filter(q=>q.category===category);
-    return options[pick(options.length)];
+    const notLast=topics.filter(c=>c!==lastCategory);if(notLast.length)topics=notLast;
+    // Rotação de temas: o menos utilizado há mais tempo pesa mais no sorteio, sem depender do tamanho do acervo.
+    const lastUse=category=>{let newest=-Infinity;for(const q of all)if(q.category===category&&Number.isFinite(history?.[q.id]?.lastAskedAt))newest=Math.max(newest,history[q.id].lastAskedAt);return newest;};
+    const age=Object.fromEntries(topics.map(c=>[c,lastUse(c)]));
+    const weight=c=>topics.filter(other=>age[other]>age[c]).length+1;
+    const total=topics.reduce((sum,c)=>sum+weight(c),0);
+    let ticket=pick(total),category=topics[0];
+    for(const c of topics){const w=weight(c);if(ticket<w){category=c;break;}ticket-=w;}
+    const themePool=all.filter(q=>q.category===category),themeUnseen=themePool.filter(q=>!seen(q));
+    const pool=history?rotationPriorityPool(themePool,history):(themeUnseen.length?themeUnseen:themePool);
+    return pool[pick(pool.length)];
 }
 export function buildQuestion(question,now=Date.now(),duration=60000){
     const choices=question.options.map((text,index)=>({text,correct:index===question.answer}));
