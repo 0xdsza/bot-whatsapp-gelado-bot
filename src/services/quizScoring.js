@@ -15,9 +15,10 @@ export function accuracyPenalty(correct=0,attempts=0){
 }
 
 // Elo no estilo Valorant: cada elo tem as divisões 3, 2 e 1 (3 é a mais baixa).
-// Largura de cada divisão em pontos: 50 até Prata, 70 em Ouro/Platina, 100 do Diamante para cima.
-// Os limites são inclusivos: 0–50 Ferro 3, 51–100 Ferro 2...; Desafiante 1 não tem teto.
-export const ELO_TIERS=[['Ferro',50],['Bronze',50],['Prata',50],['Ouro',70],['Platina',70],['Diamante',100],['Ascendente',100],['Imortal',100],['Desafiante',100]];
+// Intervalos dobrados: 100 até Prata, 140 em Ouro/Platina, 200 do Diamante para cima.
+// Limites inclusivos: 0–100 Ferro 3, 101–200 Ferro 2...; Desafiante 1 não tem teto.
+// Somente classificação: pontos acumulados não são convertidos ou regravados.
+export const ELO_TIERS=[['Ferro',100],['Bronze',100],['Prata',100],['Ouro',140],['Platina',140],['Diamante',200],['Ascendente',200],['Imortal',200],['Desafiante',200]];
 export const BASE_DAILY_QUIZZES=5;
 const ELO_DIVISIONS=(()=>{
     const list=[];let upper=-1;

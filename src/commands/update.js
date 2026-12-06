@@ -1,5 +1,11 @@
 import {sendReply} from '../services/evolutionApi.js';
-export const updateNotes=`📢 *Notas da atualização • 05/12/2026*
+export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
+
+🎖️ *ELOS COM INTERVALOS DOBRADOS*
+• Cada divisão agora exige 100 pontos até Prata, 140 em Ouro/Platina e 200 do Diamante para cima.
+• Seus pontos foram preservados. Apenas a classificação do elo muda com a nova tabela.
+• Exemplo: Ferro 3 vai de 0 a 100; Ferro 2 de 101 a 200; Ferro 1 de 201 a 300.
+• !quiz elos mostra as faixas; !perfil mostra seu elo recalculado.
 
 🔄 *ROTAÇÃO DAS PERGUNTAS*
 • Perguntas inéditas neste grupo vêm primeiro, respeitando tema e dificuldade.

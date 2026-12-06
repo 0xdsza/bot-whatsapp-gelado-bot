@@ -96,7 +96,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
     if(action==='elos'||action==='elo'){
         const divisions=eloDivisions();
         const lines=ELO_TIERS.map(([tier],i)=>{const d=divisions.filter(x=>x.tier===tier);return `• ${tier} 3→1: ${d[0].min}–${d.at(-1).max??'∞'} pts • ${BASE_DAILY_QUIZZES+i} quizzes/dia`;});
-        await reply(message,instance,`🎖️ *Elos do quiz*\n\n${lines.join('\n')}\n\nCada elo tem as divisões 3, 2 e 1. Divisões de 50 pts até Prata, 70 em Ouro e Platina e 100 do Diamante para cima.\nAcerto: fácil +${quizPoints('Fácil')}, médio +${quizPoints('Médio')}, difícil +${quizPoints('Difícil')}. Erro: fácil −${quizPenalty('Fácil')}, médio −${quizPenalty('Médio')}, difícil −${quizPenalty('Difícil')}.\nO limite de quizzes é por pessoa e renova à meia-noite. Veja o seu no !perfil.`);return;
+        await reply(message,instance,`🎖️ *Elos do quiz*\n\n${lines.join('\n')}\n\nCada elo tem as divisões 3, 2 e 1. Divisões de 100 pts até Prata, 140 em Ouro e Platina e 200 do Diamante para cima.\nAcerto: fácil +${quizPoints('Fácil')}, médio +${quizPoints('Médio')}, difícil +${quizPoints('Difícil')}. Erro: fácil −${quizPenalty('Fácil')}, médio −${quizPenalty('Médio')}, difícil −${quizPenalty('Difícil')}.\nO limite de quizzes é por pessoa e renova à meia-noite. Veja o seu no !perfil.`);return;
     }
     if(action==='temas'){
         await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade medio\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos três níveis.');return;

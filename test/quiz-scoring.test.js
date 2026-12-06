@@ -68,9 +68,9 @@ test('erro desconta 5/4/3 uma única vez; o elo para em 0 e a temporada pode fic
 });
 test('elo segue as faixas pedidas e o limite diário sobe 1 por elo',async()=>{
     const {eloFor}=await import('../src/services/quizScoring.js');
-    const cases=[[-10,'Ferro 3',5],[0,'Ferro 3',5],[50,'Ferro 3',5],[51,'Ferro 2',5],[150,'Ferro 1',5],[151,'Bronze 3',6],[450,'Prata 1',7],[451,'Ouro 3',8],[520,'Ouro 3',8],[521,'Ouro 2',8],[870,'Platina 1',9],[871,'Diamante 3',10],[970,'Diamante 3',10],[971,'Diamante 2',10],[1770,'Imortal 1',12],[1771,'Desafiante 3',13],[99999,'Desafiante 1',13]];
+    const cases=[[-10,'Ferro 3',5],[0,'Ferro 3',5],[100,'Ferro 3',5],[101,'Ferro 2',5],[300,'Ferro 1',5],[301,'Bronze 3',6],[900,'Prata 1',7],[901,'Ouro 3',8],[1040,'Ouro 3',8],[1041,'Ouro 2',8],[1740,'Platina 1',9],[1741,'Diamante 3',10],[1940,'Diamante 3',10],[1941,'Diamante 2',10],[3540,'Imortal 1',12],[3541,'Desafiante 3',13],[3940,'Desafiante 2',13],[3941,'Desafiante 1',13],[99999,'Desafiante 1',13]];
     for(const [points,label,limit]of cases){const elo=eloFor(points);assert.equal(elo.label,label,String(points));assert.equal(elo.dailyLimit,limit,String(points));}
-    assert.equal(eloFor(40).toNext,11);assert.equal(eloFor(40).next,'Ferro 2');assert.equal(eloFor(5000).next,null);
+    assert.equal(eloFor(40).toNext,61);assert.equal(eloFor(40).next,'Ferro 2');assert.equal(eloFor(5000).next,null);
 });
 test('limite diário bloqueia o 6º quiz no Ferro, não conta rodada já aberta e renova no dia seguinte',async()=>{
     const group='daily-limit@g.us';let now=Date.parse('2026-12-01T13:00:00Z');
@@ -125,4 +125,26 @@ test('doações são aditivas, usadas primeiro e respeitam identidade e virada d
     assert.equal((await learning.learningProfile(m(group),now)).quizExtras,2,'entrada inválida não altera o saldo');
     const tomorrow=Date.parse('2026-12-02T03:01:00Z');assert.equal((await learning.learningProfile(m(group),tomorrow)).quizExtras,0);
     await community.startQuiz(m(group),tomorrow);assert.equal((await learning.learningProfile(m(group),tomorrow)).quizzesToday,1);
+});
+test('todas as 27 divisões têm limites dobrados sem dobrar os pontos informados',async()=>{
+    const {eloFor,eloDivisions}=await import('../src/services/quizScoring.js');
+    const oldMax=[50,100,150,200,250,300,350,400,450,520,590,660,730,800,870,970,1070,1170,1270,1370,1470,1570,1670,1770,1870,1970,null];
+    const divisions=eloDivisions();assert.equal(divisions.length,27);
+    for(const [i,d] of divisions.entries()){
+        assert.equal(d.min,i===0?0:oldMax[i-1]*2+1,d.label);
+        assert.equal(d.max,oldMax[i]===null?null:oldMax[i]*2,d.label);
+        assert.equal(eloFor(d.min).label,d.label);
+        if(d.max!==null)assert.equal(eloFor(d.max).label,d.label);
+    }
+    for(let points=0;points<=6000;points++)assert.equal(eloFor(points).points,points);
+});
+test('perfil e ranking reclassificam sem alterar pontos, vitórias ou pontuação das temporadas',async()=>{
+    const group='double-elo@g.us',now=Date.parse('2026-12-06T15:00:00Z');
+    const scores={'111@s.whatsapp.net':{name:'A',points:450,wins:12},'222@s.whatsapp.net':{name:'B',points:1971,wins:70},'333@s.whatsapp.net':{name:'C',points:0,wins:0}};
+    const seasons={'2026-12':{scores:structuredClone(scores)}};
+    await communityStore.update(s=>{const g=groupState(s,group);g.scores=structuredClone(scores);g.seasons=structuredClone(seasons);});
+    const ranking=await community.quizRanking(group);assert.deepEqual(ranking.map(r=>r.points),[1971,450,0]);
+    assert.equal(ranking.find(r=>r.name==='A').elo,'Bronze 2');
+    const p=await learning.learningProfile(m(group),now);assert.equal(p.elo.label,'Bronze 2');assert.equal(p.score.points,450);
+    const g=(await communityStore.read()).groups[group];assert.deepEqual(g.scores,scores);assert.deepEqual(g.seasons,seasons);
 });

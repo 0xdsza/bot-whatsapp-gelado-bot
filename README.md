@@ -1,3 +1,13 @@
+### Elos com intervalos dobrados (06/12/2026)
+
+As larguras das divisões passaram de 50/70/100 para **100/140/200 pontos**.
+Ferro 3: 0–100; Ferro 2: 101–200; Ferro 1: 201–300; Bronze 3 começa em 301.
+Desafiante 1 começa em 3941 e continua sem teto. `!quiz elos`, `!perfil` e o
+ranking usam a nova classificação automaticamente. Não há migração ou reset de
+pontos: pontuação acumulada, vitórias e temporadas permanecem armazenadas como
+antes. Ganhos e descontos por resposta também permanecem iguais. As regras de
+cota por elo continuam consultando o elo calculado pela tabela atual.
+
 ### Próxima rodada por enquete (05/12/2026)
 
 Depois do resultado, o menu é uma enquete com duas opções: **▶️ Nova pergunta**
@@ -519,7 +529,7 @@ Depois, mais 200: 50 de Mundo Pop (divas e cultura pop, `!quiz tema pop` ou `div
 
 ### Elo do quiz (30/11/2026)
 
-Os pontos do quiz viraram elo, no estilo Valorant: Ferro, Bronze, Prata, Ouro, Platina, Diamante, Ascendente, Imortal e Desafiante, cada um com as divisões 3, 2 e 1. Até Prata cada divisão tem 50 pontos (0–50 Ferro 3, 51–100 Ferro 2...). Ouro e Platina têm 70 por divisão, e do Diamante para cima são 100. Desafiante 1 começa em 1971 e não tem teto. O elo nunca fica abaixo de 0.
+Os pontos do quiz viraram elo, no estilo Valorant: Ferro, Bronze, Prata, Ouro, Platina, Diamante, Ascendente, Imortal e Desafiante, cada um com as divisões 3, 2 e 1. Até Prata cada divisão tem 100 pontos (0–100 Ferro 3, 101–200 Ferro 2, 201–300 Ferro 1). Ouro e Platina têm 140 por divisão, e do Diamante para cima são 200. Desafiante 1 começa em 3941 e não tem teto. O elo nunca fica abaixo de 0.
 
 Acerto vale +4 (fácil), +6 (médio) ou +8 (difícil). Erro tira 5, 4 ou 3. Os mesmos valores valem para o desafio e a temporada.
 
