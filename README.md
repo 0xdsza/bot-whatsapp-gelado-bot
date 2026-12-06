@@ -105,10 +105,10 @@ quais foram doados ou ganhos. Nenhum ponto, histórico ou saldo é resetado.
 
 ### Direito Penal: 200 perguntas novas (05/12/2026)
 
-O acervo tem **1.460 perguntas em 24 temas**, incluindo **200 de Direito Penal
+O acervo tem **1.860 perguntas em 24 temas**, incluindo **220 de Direito Penal
 brasileiro**, com quatro alternativas, explicação e referência ao artigo do
 Código Penal. Use `!quiz tema penal` ou `!quiz tema direitopenal`; `!quiz acervo`
-mostra as quantidades. Há 24 fáceis, 122 médias e 54 difíceis. O tema cobre teoria
+mostra as quantidades. Há 24 fáceis, 176 médias e 20 difíceis. O tema cobre teoria
 do crime, aplicação da lei, penas, prescrição e crimes em espécie.
 Referências de revisão em `docs/quiz-direito-penal-references.md`.
 A inclusão preserva pontos, usos, histórico e a rodada atual. O menu após o
@@ -590,3 +590,10 @@ A cota normal do elo e os extras concedidos ou ganhos formam o saldo. Perdas gas
 Telefone e LID verificados compartilham a carteira. O serviço salva resultados e saldos em uma única atualização atômica de `community.json`, verifica saldo antes de sortear e revalida ambos os participantes ao aceitar duelos. Mensagens repetidas não repetem a liquidação; apostas simultâneas não podem gastar o mesmo saldo. Banimentos e permissões de grupo continuam sendo verificados.
 
 `src/content/quizQuestionsV8.js` acrescenta exatamente 400 perguntas autorais com explicações: 20 em cada um dos 20 temas, totalizando 1.020. A atualização preserva o sorteio atual, os filtros e o histórico, sem resetar pontuação. Validação de conteúdo e cálculos em `test/quiz-v8.test.js`.
+
+### Novo nível Difícil (06/12/2026)
+
+As 346 perguntas anteriormente classificadas como Difícil passam a Médio no catálogo,
+conservando IDs, gabaritos e histórico. O novo Difícil contém 400 perguntas autorais
+avançadas, com explicação, nos mesmos 24 temas. Pontos já registrados não são recalculados.
+Consulte [critérios, distribuição e referências](docs/quiz-v11-references.md).

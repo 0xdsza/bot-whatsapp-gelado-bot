@@ -57,7 +57,7 @@ test('esgotamento usa a mais antiga e pergunta recém-adicionada volta à frente
     result=await startQuiz(m(group),now+10001,undefined,{unlimited:true});assert.equal(result.round.questionId,all[1].id);await stopQuiz(group);
     await communityStore.update(s=>{delete s.groups[group].quizQuestionHistory[all.at(-1).id];});
     result=await startQuiz(m(group),now+10002,undefined,{unlimited:true});assert.equal(result.round.questionId,all.at(-1).id);
-    assert.equal(Object.keys((await state(group)).quizQuestionHistory).length,200);
+    assert.equal(Object.keys((await state(group)).quizQuestionHistory).length,all.length);
 });
 test('Estrela usa o mesmo histórico e registra a abertura como estrela',async()=>{
     const group='star-rotation@g.us';await queueStar(group,'teste',now);const r=await openStarRound(group,now);

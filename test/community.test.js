@@ -76,11 +76,11 @@ test('reinício marca aniversário em envio como incerto sem repetir parabéns',
     assert.equal(await community.recoverCommunityTimers(),1);
     const recovered=JSON.parse(await fs.readFile(file,'utf8'));assert.equal(recovered.groups['birth@g.us'].birthdayDelivery['2030:111'].state,'uncertain');
 });
-test('banco variado tem 1460 perguntas únicas e alterna temas sem repetir antes de esgotar',async()=>{
+test('banco variado tem 1860 perguntas únicas e alterna temas sem repetir antes de esgotar',async()=>{
     const {quizQuestions}=await import('../src/content/quizQuestions.js');
-    assert.equal(quizQuestions.length,1460);
-    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,1460);
-    assert.equal(new Set(quizQuestions.map(q=>q.text)).size,1460);
+    assert.equal(quizQuestions.length,1860);
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,1860);
+    assert.equal(new Set(quizQuestions.map(q=>q.text)).size,1860);
     assert.equal(new Set(quizQuestions.map(q=>q.category)).size,24);
     for(const q of quizQuestions){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(['Fácil','Médio','Difícil'].includes(q.difficulty));}
     const seen=[];let last;

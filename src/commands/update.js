@@ -1,6 +1,12 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
+🔥 *NOVO DIFÍCIL: 400 PERGUNTAS*
+• Todas as 346 perguntas que estavam no Difícil passaram para Médio.
+• O Difícil agora tem 400 perguntas novas, com conteúdo avançado, casos e explicações nos 24 temas.
+• Seus pontos e o histórico das perguntas antigas foram preservados.
+• !quiz dificil — testar o novo nível; !quiz acervo — ver os temas.
+
 🎯 *PENALIDADE POR PRECISÃO*
 • Com histórico de respostas, errar com precisão abaixo de 80% acrescenta pontos ao desconto base.
 • Acima de 70% e abaixo de 80%: +1; em 70%: +2; em 60%: +3; em 50%: +4, seguindo a cada 10 pontos percentuais.
@@ -30,7 +36,7 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 • Teoria do crime, aplicação da lei penal, penas e crimes em espécie, com alternativas, explicação e artigo do Código Penal.
 • !quiz tema penal — jogar esse tema.
 • !quiz tema penal dificil — filtrar a dificuldade.
-• !quiz acervo — 1.460 perguntas em 24 temas.
+• !quiz acervo — 1.860 perguntas em 24 temas.
 
 ▶️ *PRÓXIMA PERGUNTA*
 • Depois do resultado, uma enquete: ▶️ Nova pergunta / i miss u.
