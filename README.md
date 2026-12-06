@@ -3,7 +3,9 @@
 `!promove @pessoa` e `!rebaixa @pessoa` são exclusivos do superadmin e valem para
 todos os grupos do bot. A lista de admins promovidos fica em
 `src/data/quiz-admins.json` (persistida entre deploys e reinícios) e é somada aos
-admins fixos de `src/config.js`; o cargo promovido concede exatamente os mesmos
+admins fixos de `src/config.js` — hoje só o número do próprio dono, `5522991013760`;
+o cargo antigo fixo de terceiro foi removido da configuração. O cargo promovido
+concede exatamente os mesmos
 poderes (ban, `!pausar`/`!continuar`, até 50 usos extras por dia e cota de elo
 +20 quizzes). Números fixos da configuração não podem ser rebaixados pelo
 comando. `!admin` lista os dois tipos juntos.
@@ -212,16 +214,18 @@ presentes no grupo consultado. Não inclui cargos de administrador do WhatsApp
 nem lista os responsáveis que não estão no grupo. Qualquer
 membro autorizado a usar o bot pode consultar; `!adm` continua sendo o jogo numérico.
 
-`557381324721` é admin do quiz (telefone confirmado pela API no É o kikas,
-LID `170312935182352@lid`), sem poderes de superadmin ou de administrador do
-WhatsApp. Pode banir/desbanir usuários comuns do bot, mas não moderar superadmins
-ou outros admins do bot. Pode usar `!quiz dar @pessoa QUANTIDADE`, distribuindo
+Os admins do quiz são o superadmin `5522991013760` (fixo em `src/config.js`) e
+os promovidos pelo WhatsApp com `!promove @pessoa` (lista em
+`src/data/quiz-admins.json`); o cargo antigo fixo de terceiro foi removido.
+Nenhum deles tem poderes de superadmin ou de administrador do
+WhatsApp. Podem banir/desbanir usuários comuns do bot, mas não moderar superadmins
+ou outros admins do bot. Podem usar `!quiz dar @pessoa QUANTIDADE`, distribuindo
 até 50 usos extras por dia, em quantas concessões quiser e somando todos os grupos. O contador é
 persistente em `community.json`, renova à meia-noite de Brasília e deduplica a
 mensagem; envios concorrentes não ultrapassam 50 usos. O destinatário deve pertencer
 ao grupo. Bans, pausas e comandos desativados continuam sendo respeitados.
 
-A cota diária desse admin é a do elo +20, por grupo (Ferro: 25). Presentes ou
+A cota diária de cada um é a do elo +20, por grupo (Ferro: 25). Presentes ou
 ganhos de jogos não permitem abrir mais perguntas que esse teto. O `!perfil`
 mostra a cota e quantos usos ainda pode distribuir. Telefone e LID confirmado
 compartilham o cargo e os contadores. Nenhum consumo ou ponto anterior é zerado.

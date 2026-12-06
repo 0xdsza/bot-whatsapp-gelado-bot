@@ -10,7 +10,7 @@ const {learningProfile,awardQuizPoints,monthKey}=await import('../src/services/l
 const {snapshotQuizRanking,previousQuizRank}=await import('../src/services/quizScoreHistory.js');
 const {prepareMessageIdentity}=await import('../src/services/messageIdentityService.js');
 const {eloFor}=await import('../src/services/quizScoring.js');
-const {QUIZ_ADMIN_NUMBERS}=await import('../src/config.js');
+const {promoteQuizAdmin}=await import('../src/services/quizAdminStore.js');
 const {processMessage}=await import('../src/index.js');const {default:dispatch}=await import('../src/commands/index.js');
 const ops=await import('../src/services/operationsService.js');
 const now=Date.parse('2026-12-06T18:00:00Z');
@@ -68,7 +68,8 @@ test('telefone e LID encontram o mesmo arquivo mesmo depois de perder aliases da
 
 test('somente superadmin pode resetar: serviços, dispatcher, grupo pausado e LID verificado',async()=>{
  const group='permissions@g.us';await seed(group,{[alice]:{name:'Ana',points:1200,wins:30}});const before=await communityStore.read();
- for(const actor of [alice,bob,...QUIZ_ADMIN_NUMBERS.map(phone=>phone+'@s.whatsapp.net')]){
+ promoteQuizAdmin('557381324721');
+ for(const actor of [alice,bob,'557381324721@s.whatsapp.net']){
   await assert.rejects(resetGroupQuizScores(message(group,actor),'general',now),/superadmin/);
   await dispatch(message(group,actor),'resetar','general');assert.match(sent.at(-1).text,/permissão/);
  }

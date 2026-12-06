@@ -5,4 +5,5 @@ export const PANEL_PASSWORD = 'C@mzdalolo1';
 export const SUPERADMIN_NUMBERS = ['5522991013760'];
 
 // Administração limitada do quiz; não concede poderes de superadmin ou do WhatsApp.
-export const QUIZ_ADMIN_NUMBERS = ['557381324721'];
+// O dono é superadmin; outros admins de quiz entram por !promove (quiz-admins.json).
+export const QUIZ_ADMIN_NUMBERS = ['5522991013760'];

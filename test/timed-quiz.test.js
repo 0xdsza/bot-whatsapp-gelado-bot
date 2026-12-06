@@ -11,6 +11,8 @@ const {prepareMessageIdentity}=await import('../src/services/messageIdentityServ
 const {accuracyPenalty}=await import('../src/services/quizScoring.js');
 const ops=await import('../src/services/operationsService.js');
 const {processMessage}=await import('../src/index.js');
+const {promoteQuizAdmin}=await import('../src/services/quizAdminStore.js');
+promoteQuizAdmin('557381324721');
 const now=Date.parse('2026-12-04T15:00:00Z');
 const m=(user='111',group='timed@g.us')=>({key:{id:crypto.randomUUID(),remoteJid:group,participant:user.includes('@')?user:user+'@s.whatsapp.net'},pushName:'Pessoa '+user});
 const state=async group=>(await communityStore.read()).groups[group];

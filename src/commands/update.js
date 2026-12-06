@@ -5,6 +5,7 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 • Só o superadmin promove ou rebaixa admins de quiz, direto no grupo.
 • O cargo vale para todos os grupos: ban, !pausar/!continuar, 50 usos extras por dia e elo +20.
 • !admin mostra os admins promovidos junto com os fixos.
+• O cargo fixo antigo saiu da configuração: agora só o dono é admin fixo.
 
 🎲 *ROTAÇÃO DOS TEMAS CORRIGIDA*
 • O tema agora é sorteado pelo menos tempo desde o último uso, não pelo tamanho do acervo.

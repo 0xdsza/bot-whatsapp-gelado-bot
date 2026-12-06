@@ -16,6 +16,8 @@ const {isQuizAdmin}=await import('../src/services/quizAccessService.js');
 const {quizWallet,creditQuizUses,debitQuizUses}=await import('../src/services/quizWalletService.js');
 const {default:command}=await import('../src/commands/index.js');
 const {formatAdminList}=await import('../src/commands/admin.js');
+const {promoteQuizAdmin}=await import('../src/services/quizAdminStore.js');
+promoteQuizAdmin(admin);
 const now=Date.parse('2026-12-04T15:00:00Z');
 const m=(phone=admin,group='admin@g.us',id=crypto.randomUUID())=>({key:{remoteJid:group,participant:phone.includes('@')?phone:phone+'@s.whatsapp.net',id},pushName:'Teste'});
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});

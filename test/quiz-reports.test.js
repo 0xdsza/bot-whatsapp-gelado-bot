@@ -9,6 +9,8 @@ let metadata={subject:'Grupo',participants:[{jid:'111@s.whatsapp.net',lid:'901@l
 mock.module('../src/services/evolutionApi.js',{namedExports:{getGroupMetadata:async()=>{if(metadata instanceof Error)throw metadata;return metadata;},sendReply:async(...args)=>sent.push(args)}});
 const {buildQuizReport,formatUsageReport,formatAccuracyReport,reportPage}=await import('../src/services/quizReportService.js');
 const {default:command}=await import('../src/commands/quizReports.js');
+const {promoteQuizAdmin}=await import('../src/services/quizAdminStore.js');
+promoteQuizAdmin('557381324721');
 const now=Date.parse('2026-12-04T15:00:00Z');
 const state={quizDaily:{date:'2026-12-04',counts:{'111@s.whatsapp.net':1,'901@lid':1},extras:{'901@lid':3},gameSpent:{'111@s.whatsapp.net':1}},stats:{'111@s.whatsapp.net':{name:'Ana',attempts:4,correct:2},'901@lid':{attempts:6,correct:3},'557381324721@s.whatsapp.net':{name:'Kikas',attempts:2,correct:2},'gone@s.whatsapp.net':{attempts:100,correct:100}},scores:{}};
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});

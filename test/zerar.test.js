@@ -11,6 +11,8 @@ const {brazilDay}=await import('../src/services/learningService.js');
 const {default:command}=await import('../src/commands/index.js');
 const {processMessage}=await import('../src/index.js');
 const ops=await import('../src/services/operationsService.js');
+const {promoteQuizAdmin}=await import('../src/services/quizAdminStore.js');
+promoteQuizAdmin(quizAdmin);
 const now=Date.parse('2026-12-04T18:00:00Z');
 const message=(user=owner,group='reset@g.us')=>({key:{remoteJid:group,participant:user.includes('@')?user:user+'@s.whatsapp.net',id:crypto.randomUUID()},message:{conversation:'!zerar'}});
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});

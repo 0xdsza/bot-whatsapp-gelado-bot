@@ -40,8 +40,9 @@ test('promoção sobrevive a reinício e admin de quiz fixo não é rebaixado',a
     const reloaded=await import('../src/services/quizAdminStore.js?reload=1');
     assert.deepEqual(reloaded.promotedQuizAdmins(),[target]);
     assert.equal(reloaded.isQuizAdminNumber(target),true);
-    assert.equal(reloaded.isQuizAdminNumber('557381324721'),true);
-    await mentioned('557381324721','rebaixa');assert.match(sent.at(-1),/fixo da configuração/);
+    assert.equal(reloaded.isQuizAdminNumber('5522991013760'),true);
+    assert.equal(reloaded.isQuizAdminNumber('557381324721'),false);
+    await mentioned('5522991013760','rebaixa');assert.match(sent.at(-1),/fixo da configuração/);
     assert.deepEqual(reloaded.promotedQuizAdmins(),[target]);
 });
 
