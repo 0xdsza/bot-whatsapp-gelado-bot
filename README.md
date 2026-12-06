@@ -612,3 +612,31 @@ com contador próprio. Contagem e ban são gravados juntos em `imageRank.json`,
 sem alterar pontos ou o histórico do quiz. Um ban existente não é encurtado nem
 prolongado por novos votos. `!unban` e `!desbanir` continuam funcionando.
 O bloqueio impede usar o bot; não remove a pessoa do grupo do WhatsApp.
+
+### Voteban por enquete
+
+Qualquer participante não bloqueado pode usar `!voteban @pessoa`. Só uma votação
+pode ficar aberta por grupo; alvo e autor devem ser participantes confirmados.
+O prazo é **2 minutos**, contado após a API confirmar o envio da enquete.
+
+- **6 votos SIM de pessoas diferentes:** o alvo recebe ban global do bot por 30 minutos,
+  imediatamente no sexto voto, sem esperar o restante do prazo.
+- **Menos de 6 votos SIM ao encerrar:** o autor recebe ban global de 10 minutos.
+  Administradores do WhatsApp, admins de quiz e superadmins são isentos dessa
+  penalidade se tinham essa condição na abertura da votação.
+- Só o primeiro voto válido de cada contato conta; telefone e LID não duplicam voto.
+  Abrir a votação não registra automaticamente um voto positivo.
+- Não é possível votar contra si mesmo, contra contato fora do grupo, contra quem
+  já está bloqueado ou contra superadmin protegido. Administradores comuns podem
+  ser alvos: a isenção acima é da penalidade por iniciar uma votação sem sucesso.
+
+Os bloqueios expiram automaticamente, sem remover a pessoa do grupo do WhatsApp.
+Bans permanentes ou mais longos existentes são preservados. Pontos não são alterados.
+Votação, votos, decisão e aplicação do ban ficam persistidos em `imageRank.json`;
+a decisão e o ban são gravados atomicamente. O temporizador retoma votações abertas
+após reinício. Se o bot ficou desligado além do prazo, encerra ao retornar e o ban
+começa no processamento do resultado. Falha ao abrir a enquete cancela sem penalidade;
+um envio interrompido antes da confirmação também é cancelado no reinício.
+Resultados com entrega incerta não são reenviados automaticamente, evitando duplicação;
+o ban já registrado permanece válido. A proteção de 5 trocas do quiz não se aplica
+a esta enquete: aqui cada contato tem um único voto definitivo.

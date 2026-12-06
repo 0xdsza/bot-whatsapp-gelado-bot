@@ -1,3 +1,4 @@
+import {voteBanPoll,castVoteBan,startVoteBanTimers} from './services/voteBanService.js';
 import {observeQuizVote} from './services/quizVoteAbuseService.js';
 import {quizNextButton} from './services/quizNextMenuService.js';
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from './services/moderationService.js';
@@ -235,9 +236,10 @@ export async function processMessage(message, instance) {
     // Voto nas enquetes do quiz vira o comando equivalente e segue o mesmo caminho de um comando digitado.
     const pollUpdate=unwrapMessageContent(message.message).pollUpdateMessage;
     let verifiedPollAnswer=false;
-    let pollAnswerLetter, pollClaimed=false;
+    let pollAnswerLetter, pollClaimed=false, voteBanSelection;
     if (pollUpdate) {
-        const vote=await quizPollVote(remoteJid,pollUpdate,message.receivedAt||Date.now());
+        voteBanSelection=await voteBanPoll(remoteJid,pollUpdate);
+        const vote=voteBanSelection?{command:'voteban',pollId:voteBanSelection.pollId}:await quizPollVote(remoteJid,pollUpdate,message.receivedAt||Date.now());
         if (!vote) return;
         // Só o dono escolhe o destino da Estrela da Sorte; votos de outros são ignorados em silêncio.
         if (vote.starPicker && !isOwner(message)) { try { await prepareMessageIdentity(message, instance); } catch {} if (!isOwner(message)) return; }
@@ -276,6 +278,11 @@ export async function processMessage(message, instance) {
     message.message=unwrapMessageContent(message.message);
     const ban=await blockedUser(message,instance);
     if(ban){if(!ban.identityUnavailable)cancelFlow(message);if(!(await claimIncoming(instance,message)))return;await trace('usuário bloqueado');if(incomingCommand&&shouldNotifyBan(message))await sendReply(instance,remoteJid,banNotice(ban),message.key.id);return;}
+    if(voteBanSelection){
+        if(!(await groupAllows(remoteJid,'voteban'))||!(await claimIncoming(instance,message)))return;
+        await castVoteBan(message,instance,voteBanSelection);
+        return;
+    }
     if(verifiedPollAnswer && await groupAllows(remoteJid,'quiz')){
         if(!(await claimIncoming(instance,message)))return;
         pollClaimed=true;
@@ -340,6 +347,7 @@ export async function startServer() {
     startMonitoring();
     startCommunityTimers();
     startStarTimers();
+    startVoteBanTimers();
     startGoalMonitor();
     const server=app.listen(PORT,()=>console.log(`Gelado Bot online na porta ${PORT}`));
     return server;

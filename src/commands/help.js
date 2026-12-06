@@ -36,6 +36,7 @@ export const helpCategories = [
         ['trocar','!trocar aceitar ID / !trocar cancelar ID']]},
     {id:'grupo',label:'👥 Grupo e lembretes',entries:[
         ['admin','!admin — superadmins e admins do quiz presentes no grupo'],
+        ['voteban','!voteban @pessoa — 6 votos SIM em 2 min; ban de 30 min'],
         ['enquete','!enquete Pergunta | Opção 1 | Opção 2'],['sorteio','!sorteio @pessoa1 @pessoa2 — sorteia um participante'],
         ['aniversario','!aniversario cadastrar 15/08 / lista / remover'],['lembrete','!lembrete 30m beber água — lembrete pessoal'],
         ['lembrete','!lembrete listar / !lembrete cancelar ID']]},

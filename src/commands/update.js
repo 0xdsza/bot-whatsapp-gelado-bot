@@ -1,6 +1,12 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
+🗳️ *NOVO: !voteban @pessoa*
+• Enquete de 2 minutos; 6 pessoas votando SIM banem o alvo do bot por 30 minutos.
+• Sem 6 votos SIM, quem iniciou recebe ban de 10 minutos, exceto quem era administrador ao abrir.
+• Um voto por pessoa; só o primeiro conta. O autor precisa votar para somar seu SIM.
+• Os bloqueios valem em todos os grupos do bot e expiram automaticamente.
+
 🛑 *TROCAS EXCESSIVAS DE VOTO*
 • Ao trocar de opção 5 vezes na mesma enquete aberta do quiz, a pessoa fica 20 minutos sem usar o bot em todos os grupos.
 • Só o primeiro voto conta como resposta. Repetir a mesma opção não conta como troca.

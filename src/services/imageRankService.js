@@ -1,3 +1,4 @@
+import {applyVoteBanAction} from './voteBanState.js';
 import {InputError} from './communityStore.js';
 import { resolveDuelNumbers } from './duelIdentityService.js';
 import fs from 'fs/promises';
@@ -1320,6 +1321,14 @@ const giftToUserImpl = async (giverNumber, receiverNumber) => {
     
     return null; // Success
 };
+
+// Decisão, seis votos e banimento são uma única gravação atômica.
+export const voteBanStore=inGroup(()=>'__moderation__',async(action,payload={},now=Date.now())=>{
+    await loadDb();
+    const {value,changed}=applyVoteBanAction(database,action,payload,now);
+    if(changed)await saveDb();
+    return structuredClone(value);
+});
 
 // --- Ban Logic ---
 

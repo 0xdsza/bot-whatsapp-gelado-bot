@@ -1,3 +1,4 @@
+import voteBanCommand from './voteban.js';
 import {handlesQuizGame,quizGameCommand,quizGamesHelpCommand} from './quizGames.js';
 import groupControlCommand from './moderation.js';
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from '../services/moderationService.js';
@@ -62,6 +63,7 @@ import admCommand from './adm.js';
 import { getCustomCommand } from '../services/customCommandService.js';
 
 export const commands = {
+    voteban:voteBanCommand,
     missoes:achievementsCommand,conquistas:achievementsCommand,titulo:achievementsCommand,config:configCommand,
     admin:adminCommand,
     zerar:zerarCommand,
