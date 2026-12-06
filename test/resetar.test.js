@@ -37,10 +37,11 @@ test('snapshot completo com posição, elo congelado e pontos; reset atômico s�
  assert.equal(result.players,3);assert.equal(result.cancelled,2);assert.deepEqual(g.scores,{});assert.deepEqual(g.seasons['2026-12'].scores,{});
  assert.equal(archive.ranking[0].actor,alice);assert.equal(archive.ranking[0].position,1);assert.equal(archive.ranking[0].points,930);assert.equal(archive.ranking[0].elo.label,'Ouro 3');
  assert.equal(archive.ranking[1].name,'Caio');assert.equal(archive.ranking[2].actor,bob);assert.deepEqual(archive.season.scores,scores);
- for(const key of ['stats','reviews','achievements','quizDaily','quizQuestionHistory','recent'])assert.deepEqual(g[key],before.groups[group][key]);
+ assert.equal(archive.accuracy[alice].attempts,30);assert.equal(archive.accuracy[alice].correct,20);assert.deepEqual(g.stats,{});
+ for(const key of ['reviews','achievements','quizDaily','quizQuestionHistory','recent'])assert.deepEqual(g[key],before.groups[group][key]);
  assert.deepEqual(g.seasons['2026-11'],before.groups[group].seasons['2026-11']);assert.deepEqual(after.groups['untouched@g.us'],before.groups['untouched@g.us']);
  assert.equal(g.round.status,'cancelled');assert.equal(g.challenge.status,'cancelled');
- const p=await learningProfile(message(group,alice,'PROFILE'),now+1);assert.equal(p.score.points,0);assert.equal(p.elo.label,'Ferro 3');assert.equal(p.position,null);assert.equal(p.previousRank.points,930);assert.equal(p.previousRank.elo.label,'Ouro 3');assert.equal(p.stats.correct,20);
+ const p=await learningProfile(message(group,alice,'PROFILE'),now+1);assert.equal(p.score.points,0);assert.equal(p.elo.label,'Ferro 3');assert.equal(p.position,null);assert.equal(p.previousRank.points,930);assert.equal(p.previousRank.elo.label,'Ouro 3');assert.equal(p.stats,null);
  const disk=JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8'));assert.equal(disk.groups[group].quizScoreResetHistory[0].ranking[0].points,930);
 });
 

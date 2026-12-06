@@ -11,7 +11,7 @@ export const quizPoints=value=>({'Fácil':4,'Médio':6,'Difícil':8})[quizDiffic
 export const quizPenalty=value=>({'Fácil':5,'Médio':4,'Difícil':3})[quizDifficulty(value)];
 export function accuracyPenalty(correct=0,attempts=0){
     if(attempts<=0||correct*100>=80*attempts)return 0;
-    return 1+Math.floor((80*attempts-100*correct)/(10*attempts));
+    return 1+Math.floor((80*attempts-100*correct)/(20*attempts));
 }
 
 // Elo no estilo Valorant: cada elo tem as divisões 3, 2 e 1 (3 é a mais baixa).

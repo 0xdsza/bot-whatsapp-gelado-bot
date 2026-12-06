@@ -1,8 +1,8 @@
 ### Novas faixas da penalidade por precisão (06/12/2026)
 
 O acréscimo no erro usa o histórico **anterior** à resposta: 80% ou mais = 0;
-mais de 70% e menos de 80% = 1; de mais de 60% até 70% = 2; de mais de 50%
-até 60% = 3; e assim sucessivamente, até 9 em 0%. A primeira resposta, sem
+mais de 60% e menos de 80% = 1; de mais de 40% até 60% = 2; de mais de 20% até
+40% = 3; de mais de 0% até 20% = 4; e 0% = 5. A primeira resposta, sem
 histórico, não recebe acréscimo. O desconto base por dificuldade continua 5/4/3.
 A regra é aplicada aos novos resultados de quiz, Estrela e desafios, sem refazer
 pontuações antigas. Perfil e relatório de precisão mostram as novas faixas.
@@ -154,8 +154,8 @@ permita tocar na enquete. Os horários de recepção no servidor definem a ordem
 Acertos recebem o valor do nível dividido por 2 a cada colocação, arredondado
 para baixo com mínimo de 1: difícil 8/4/2/1/1…, médio 6/3/1/1…, fácil 4/2/1/1….
 Os erros mantêm a penalidade do nível e recebem um acréscimo pela precisão
-anterior à tentativa: abaixo de 80%, +1; em 70%, +2; em 60%, +3, seguindo a cada
-dez pontos percentuais. Primeira resposta sem histórico não recebe acréscimo.
+anterior à tentativa: abaixo de 80%, +1; em 60%, +2; em 40%, +3; em 20%, +4,
+seguindo a cada vinte pontos percentuais. Primeira resposta sem histórico não recebe acréscimo.
 O acréscimo também se aplica aos desafios e à Estrela; revisão continua sem pontos.
 O elo conserva o piso zero e a temporada recebe a variação completa.
 
@@ -651,7 +651,8 @@ O elo anterior é armazenado, não recalculado se a tabela de elos mudar no futu
 
 O ranking geral e a temporada do mês atual recomeçam; os pontos da temporada atual
 também ficam arquivados no registro do reset. Os acertos premiados do ranking novo
-recomeçam do zero, enquanto as estatísticas de respostas/precisão, revisões,
+recomeçam do zero, e a **precisão de todo mundo** (acertos, erros e por tema) é
+zerada junto, arquivada no mesmo registro do reset. Revisões,
 conquistas, missões e temporadas encerradas continuam preservadas. Rodadas de
 quiz/Estrela e desafios que poderiam conceder pontos são cancelados para não
 reintroduzir pontuação do ciclo anterior. A rotação das perguntas continua igual.

@@ -51,7 +51,7 @@ test('todos os acertos recebem metade sucessiva e erro usa precisão anterior; s
     await assert.rejects(community.answerQuiz(m('999',group),'ABCD'[round.answer],now+300),/primeiro voto/);
     const result=await timed.settleTimedQuiz(group,now+10000);
     assert.deepEqual(result.results.filter(r=>r.correct).map(r=>r.awarded),[8,4,2,1,1]);
-    const wrong=result.results.find(r=>!r.correct);assert.equal(wrong.lost,7);assert.equal(wrong.accuracyExtra,4);assert.equal(wrong.points,93);
+    const wrong=result.results.find(r=>!r.correct);assert.equal(wrong.lost,5);assert.equal(wrong.accuracyExtra,2);assert.equal(wrong.points,95);
     assert.equal(await timed.settleTimedQuiz(group,now+10001),null);
     const scores=(await state(group)).scores;
     const child=spawnSync(process.execPath,['--input-type=module','-e',`import {settleTimedQuiz} from './src/services/timedQuizService.js';console.log(await settleTimedQuiz('${group}',${now+13000}));`],{env:process.env,encoding:'utf8'});
@@ -81,10 +81,10 @@ test('resultado é enviado uma vez, com recuperação e respeito à pausa',async
 
 test('penalidade por precisão respeita limites, primeira tentativa e degraus de 10%',()=>{
     assert.equal(accuracyPenalty(0,0),0);assert.equal(accuracyPenalty(80,100),0);assert.equal(accuracyPenalty(79,100),1);
-    assert.equal(accuracyPenalty(71,100),1);assert.equal(accuracyPenalty(70,100),2);assert.equal(accuracyPenalty(60,100),3);
-    assert.equal(accuracyPenalty(50,100),4);assert.equal(accuracyPenalty(40,100),5);assert.equal(accuracyPenalty(30,100),6);
-    assert.equal(accuracyPenalty(20,100),7);assert.equal(accuracyPenalty(10,100),8);assert.equal(accuracyPenalty(0,100),9);
-    assert.equal(accuracyPenalty(8,10),0);assert.equal(accuracyPenalty(7,10),2);assert.equal(accuracyPenalty(6,10),3);
+    assert.equal(accuracyPenalty(71,100),1);assert.equal(accuracyPenalty(70,100),1);assert.equal(accuracyPenalty(60,100),2);
+    assert.equal(accuracyPenalty(50,100),2);assert.equal(accuracyPenalty(40,100),3);assert.equal(accuracyPenalty(30,100),3);
+    assert.equal(accuracyPenalty(20,100),4);assert.equal(accuracyPenalty(10,100),4);assert.equal(accuracyPenalty(0,100),5);
+    assert.equal(accuracyPenalty(8,10),0);assert.equal(accuracyPenalty(7,10),1);assert.equal(accuracyPenalty(6,10),2);
 });
 
 test('temporizador agenda o fechamento aos 6 segundos do primeiro voto, sem esperar o intervalo periódico',async t=>{

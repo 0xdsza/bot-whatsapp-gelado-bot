@@ -18,14 +18,18 @@ export async function resetGroupQuizScores(message,instance,now=Date.now()){
         const month=monthKey(now),season=g.seasons[month];
         const ranking=snapshotQuizRanking(g.scores);
         const seasonPlayers=Object.keys(season?.scores||{}).length;
+        // Precisão é zerada junto com os pontos e fica arquivada no mesmo registro.
+        const accuracy=Object.fromEntries(Object.entries(g.stats||{}).filter(([,s])=>(s.attempts||0)>0).map(([actor,s])=>[actor,{name:s.name,attempts:s.attempts||0,correct:s.correct||0}]));
         // Um reset sem novos registros não substitui o rank anterior já salvo.
-        if(ranking.length||seasonPlayers){
+        if(ranking.length||seasonPlayers||Object.keys(accuracy).length){
             g.quizScoreResetHistory ||= [];
             g.quizScoreResetHistory.push({id,at:now,ranking,
+                accuracy,
                 aliases:[structuredClone(g.quizDaily?.extraAliases||{}),structuredClone(g.achievementAliases||{})],
                 ...(season?{season:{month,...structuredClone(season)}}:{})});
         }
         g.scores={};
+        g.stats={};
         if(season){season.scores={};season.winners=[];season.startedAt=now;delete season.closedAt;}
         let cancelled=0;
         if(g.round?.status==='open'){

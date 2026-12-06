@@ -19,20 +19,20 @@ const seed=async(group,actor)=>communityStore.update(s=>{const g=groupState(s,gr
 const state=async group=>(await communityStore.read()).groups[group];
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 test('faixas têm limites exatos sem erro de arredondamento e primeira resposta sem adicional',()=>{
-    for(const [correct,attempts,extra] of [[0,0,0],[8000,10000,0],[7999,10000,1],[7001,10000,1],[7000,10000,2],[6000,10000,3],[0,100,9]])assert.equal(accuracyPenalty(correct,attempts),extra);
+    for(const [correct,attempts,extra] of [[0,0,0],[8000,10000,0],[7999,10000,1],[7000,10000,1],[6000,10000,2],[4000,10000,3],[2000,10000,4],[0,100,5]])assert.equal(accuracyPenalty(correct,attempts),extra);
 });
 test('política interna usa apenas telefone ou vínculo confirmado e não amplia outros cargos',()=>{
     assert.equal(appliedAccuracyPenalty({},owner+'@s.whatsapp.net',0,10),0);
     assert.equal(appliedAccuracyPenalty({},owner+':7@s.whatsapp.net',0,10),0);
-    assert.equal(appliedAccuracyPenalty({},owner+'@lid',0,10),9);
-    assert.equal(appliedAccuracyPenalty({},'557381324721@s.whatsapp.net',0,10),9);
+    assert.equal(appliedAccuracyPenalty({},owner+'@lid',0,10),5);
+    assert.equal(appliedAccuracyPenalty({},'557381324721@s.whatsapp.net',0,10),5);
     assert.equal(appliedAccuracyPenalty({},lid,0,10,owner+'@s.whatsapp.net'),0);
     const g={quizDaily:{extraAliases:{[lid]:owner+'@s.whatsapp.net'}}};
     assert.equal(appliedAccuracyPenalty(g,lid,0,10),0);
-    assert.equal(appliedAccuracyPenalty(g,lid,0,10,ordinary+'@s.whatsapp.net'),9);
+    assert.equal(appliedAccuracyPenalty(g,lid,0,10,ordinary+'@s.whatsapp.net'),5);
 });
 test('erro normal mantém desconto base na identidade configurada e adicional nos demais',async()=>{
-    for(const [user,extra] of [[owner,0],[ordinary,9]]){
+    for(const [user,extra] of [[owner,0],[ordinary,5]]){
         const group='normal-'+user+'@g.us',message=m(group,user);
         const {round}=await startQuiz(message,now,{difficulty:'dificil'},{unlimited:true});await seed(group,message.key.participant);
         const result=await answerQuiz(message,'ABCD'[(round.answer+1)%4],now+1);
@@ -42,7 +42,7 @@ test('erro normal mantém desconto base na identidade configurada e adicional no
 test('sinalizadores de mensagem e nome não concedem política interna',async()=>{
     const group='flags@g.us',message={...m(group),fromMe:true,precisionExempt:true,pushName:owner};message.key.fromMe=true;
     const {round}=await startQuiz(message,now,{difficulty:'dificil'},{unlimited:true});await seed(group,'owner');
-    assert.equal((await answerQuiz(message,'ABCD'[(round.answer+1)%4],now+1)).lost,12);
+    assert.equal((await answerQuiz(message,'ABCD'[(round.answer+1)%4],now+1)).lost,8);
 });
 test('rodada cronometrada conserva identidade verificada do LID após reinício',async()=>{
     const group='timed-lid@g.us',message=m(group,lid);await prepareMessageIdentity(message,'general',{enrich:true});
@@ -64,6 +64,6 @@ test('desafio e Estrela usam a mesma política sem alterar desconto base',async(
 });
 test('avisos públicos descrevem somente a regra geral, sem identificar política interna',()=>{
     const section=updateNotes.split('🎯 *PENALIDADE POR PRECISÃO*')[1].split('🎖️')[0];
-    assert.match(section,/80%/);assert.match(section,/70%: \+2/);assert.match(section,/60%: \+3/);
+    assert.match(section,/80%/);assert.match(section,/60%: \+2/);assert.match(section,/40%: \+3/);
     assert.doesNotMatch(section,/isen|exce|superadmin|dono|\b\d{11,15}\b/i);
 });

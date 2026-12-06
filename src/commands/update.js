@@ -10,7 +10,8 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 📜 *RANK ANTERIOR E !resetar*
 • Só o superadmin pode usar !resetar para reiniciar o ranking do grupo e a temporada atual.
 • Antes de zerar, ficam salvos posição, elo e pontos de cada pessoa. Veja em !perfil → Rank anterior.
-• Precisão, revisões, conquistas, usos e temporadas encerradas são preservados.
+• A precisão de todo mundo também é zerada e arquivada junto nesse registro.
+• Revisões, conquistas, usos e temporadas encerradas são preservados.
 
 🗳️ *NOVO: !voteban @pessoa*
 • Enquete de 2 minutos; 4 pessoas votando SIM banem o alvo do bot por 30 minutos.
@@ -30,7 +31,7 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
 🎯 *PENALIDADE POR PRECISÃO*
 • Com histórico de respostas, errar com precisão abaixo de 80% acrescenta pontos ao desconto base.
-• Acima de 70% e abaixo de 80%: +1; em 70%: +2; em 60%: +3; em 50%: +4, seguindo a cada 10 pontos percentuais.
+• Acima de 60% e abaixo de 80%: +1; em 60%: +2; em 40%: +3; em 20%: +4; em 0%: +5, a cada 20 pontos percentuais.
 • Em 80% ou mais não há acréscimo. Sem respostas anteriores, fica apenas o desconto base.
 • O cálculo usa a precisão anterior à resposta e vale para quiz, desafios e Estrela da Sorte.
 
