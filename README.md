@@ -640,3 +640,34 @@ um envio interrompido antes da confirmação também é cancelado no reinício.
 Resultados com entrega incerta não são reenviados automaticamente, evitando duplicação;
 o ban já registrado permanece válido. A proteção de 5 trocas do quiz não se aplica
 a esta enquete: aqui cada contato tem um único voto definitivo.
+
+### Reset do ranking com rank anterior
+
+`!resetar` é exclusivo dos superadministradores e atua somente no grupo onde for
+usado. Sem argumentos e sem executar automaticamente na publicação ou inicialização.
+Antes de limpar o ranking, salva a classificação completa de todos os participantes:
+posição, pontuação, acertos premiados e o nome do elo vigente naquele momento.
+O elo anterior é armazenado, não recalculado se a tabela de elos mudar no futuro.
+
+O ranking geral e a temporada do mês atual recomeçam; os pontos da temporada atual
+também ficam arquivados no registro do reset. Os acertos premiados do ranking novo
+recomeçam do zero, enquanto as estatísticas de respostas/precisão, revisões,
+conquistas, missões e temporadas encerradas continuam preservadas. Rodadas de
+quiz/Estrela e desafios que poderiam conceder pontos são cancelados para não
+reintroduzir pontuação do ciclo anterior. A rotação das perguntas continua igual.
+Cartas, bans, votebans, usos consumidos e extras não são zerados. A cota de quiz
+acompanha o elo atual; `!zerar` continua sendo o comando separado para renovar usos.
+
+`!perfil` mostra o elo/pontos atuais e o bloco **Rank anterior**, com posição,
+pontos, elo e data do reset. `!me` e `!profile` também mostram esse histórico no
+bloco do quiz. Participante sem registro anterior recebe uma indicação explícita.
+Contatos são ligados só por telefone/LID verificados ou aliases já persistidos,
+nunca pelo nome. Esses vínculos são arquivados junto do ranking, para o histórico
+continuar acessível depois da virada da cota diária.
+
+Cada reset mantém seu arquivo histórico em `community.json`; o perfil apresenta
+o registro mais recente disponível para aquela pessoa. Reset sem novos registros
+não substitui a classificação anterior salva. Arquivo histórico e limpeza são
+persistidos na mesma gravação atômica. A mesma mensagem não pode resetar de novo
+nem apagar pontos conquistados depois dela. O superadmin pode usar `!resetar`
+mesmo com o grupo pausado; outros administradores não ganham essa permissão.

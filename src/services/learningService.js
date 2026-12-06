@@ -1,3 +1,5 @@
+import {rankedQuizScores as sorted,previousQuizRank} from './quizScoreHistory.js';
+import {messageIdentity} from './messageIdentityService.js';
 import {appliedAccuracyPenalty} from './quizAccuracyPolicy.js';
 import {ensureQuizQuestionHistory,recordQuizQuestionAsked,rotationPriorityPool} from './quizRotationService.js';
 import {quizWallet,bindMessageQuizWallet} from './quizWalletService.js';
@@ -44,7 +46,6 @@ export function buildQuestion(question,now=Date.now(),duration=60000){
 }
 export const explanationText=round=>round.explanation||quizExplanations[round.questionId]||'Esta rodada foi criada antes das explicações. As próximas perguntas já incluem a resolução.';
 export const monthKey=(now=Date.now())=>new Date(now-3*3600000).toISOString().slice(0,7);
-const sorted=scores=>Object.entries(scores||{}).map(([actor,score])=>({actor,...score})).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)||a.actor.localeCompare(b.actor));
 export function closeSeasons(g,now=Date.now()){
     const current=monthKey(now);
     for(const [key,season]of Object.entries(g.seasons))if(key<current&&!season.closedAt){season.closedAt=now;season.winners=sorted(season.scores).slice(0,3).map((s,i)=>({actor:s.actor,name:s.name,points:s.points,medal:['🥇','🥈','🥉'][i]}));}
@@ -90,7 +91,9 @@ export async function learningProfile(message,now=Date.now()){
         const score=g.scores[actor]||{points:0,wins:0};const wallet=quizWallet(g,actor,now);const daily=wallet.used;
         const grants=s.quizGrants?.date===brazilDay(now)?s.quizGrants.actors[wallet.key.split('@')[0]]:null;
         const quizGrantRemaining=wallet.bonus?Math.max(0,50-(grants?.used??(grants?.count||0)*5)):null;
-        return {score,elo:wallet.elo,quizUnlimited:wallet.unlimited,quizDailyLimit:wallet.dailyLimit,quizBonus:wallet.bonus,quizGrantRemaining,quizzesToday:daily,quizExtras:wallet.extras,quizDonated:wallet.donated,quizDonationExpiresAt:wallet.donationExpiresAt,quizOtherExtras:wallet.extras-wallet.donated,quizDailyExpiresAt:wallet.dailyExpiresAt,quizSnapshotAt:now,quizRemaining:wallet.available,quizGameSpent:wallet.spent,position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
+        const identity=messageIdentity(message);
+        const previousRank=previousQuizRank(g,[actor,identity.jid,identity.phone?identity.phone+'@s.whatsapp.net':null,...(identity.enriched&&identity.matched?identity.jids||[]:[])]);
+        return {score,previousRank,elo:wallet.elo,quizUnlimited:wallet.unlimited,quizDailyLimit:wallet.dailyLimit,quizBonus:wallet.bonus,quizGrantRemaining,quizzesToday:daily,quizExtras:wallet.extras,quizDonated:wallet.donated,quizDonationExpiresAt:wallet.donationExpiresAt,quizOtherExtras:wallet.extras-wallet.donated,quizDailyExpiresAt:wallet.dailyExpiresAt,quizSnapshotAt:now,quizRemaining:wallet.available,quizGameSpent:wallet.spent,position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
 }
 export async function startReview(message,now=Date.now()){
     return store.update(s=>{const g=groupState(s,message.key.remoteJid),actor=messageActor(message);const review=g.reviews[actor] ||= {wrongIds:[],recent:[],round:null};

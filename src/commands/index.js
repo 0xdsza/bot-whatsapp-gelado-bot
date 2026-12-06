@@ -1,3 +1,4 @@
+import resetarCommand from './resetar.js';
 import voteBanCommand from './voteban.js';
 import {handlesQuizGame,quizGameCommand,quizGamesHelpCommand} from './quizGames.js';
 import groupControlCommand from './moderation.js';
@@ -66,7 +67,7 @@ export const commands = {
     voteban:voteBanCommand,
     missoes:achievementsCommand,conquistas:achievementsCommand,titulo:achievementsCommand,config:configCommand,
     admin:adminCommand,
-    zerar:zerarCommand,
+    zerar:zerarCommand,resetar:resetarCommand,
     usos:quizReportCommand,precisao:quizReportCommand,
     jogosquiz:quizGamesHelpCommand,
     pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,unban:banCommand,

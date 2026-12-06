@@ -58,6 +58,7 @@ export const helpCategories = [
         ['bot','!bot status — estado do grupo (admin do bot)'],['make','!make nome — cria comando (dono)'],
         ['star','!star — Estrela da Sorte (dono)'],['ban','!ban @pessoa 24 motivo / !ban @pessoa perm motivo (admin do bot)'],
         ['unban','!unban @pessoa — remove ban (admin do bot)'],['clear','!clear confirmar — reset geral (dono)'],
+        ['resetar','!resetar — reinicia pontos deste grupo e salva o rank anterior (superadmin)'],
         ['zerar','!zerar — renova os usos diários de quiz de todos neste grupo (superadmin)'],
         ['quiz','!quiz dar @pessoa 5 — concede usos extras (dono)','owner']]},
     {id:'outros',label:'📌 Outros e personalizados',entries:[['ping','!ping — verifica o bot'],['update','!update — novidades'],['cancelar','!cancelar — abandona configuração em andamento']]}

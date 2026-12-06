@@ -1,6 +1,11 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
+📜 *RANK ANTERIOR E !resetar*
+• Só o superadmin pode usar !resetar para reiniciar o ranking do grupo e a temporada atual.
+• Antes de zerar, ficam salvos posição, elo e pontos de cada pessoa. Veja em !perfil → Rank anterior.
+• Precisão, revisões, conquistas, usos e temporadas encerradas são preservados.
+
 🗳️ *NOVO: !voteban @pessoa*
 • Enquete de 2 minutos; 6 pessoas votando SIM banem o alvo do bot por 30 minutos.
 • Sem 6 votos SIM, quem iniciou recebe ban de 10 minutos, exceto quem era administrador ao abrir.
