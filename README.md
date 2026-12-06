@@ -10,6 +10,15 @@ poderes (ban, `!pausar`/`!continuar`, até 50 usos extras por dia e cota de elo
 +20 quizzes). Números fixos da configuração não podem ser rebaixados pelo
 comando. `!admin` lista os dois tipos juntos.
 
+### Dificuldade equilibrada no sorteio (06/12/2026)
+
+Quando não há filtro de dificuldade, o nível agora é sorteado espelhando a
+composição do acervo (62% médio, 20% difícil, 17% fácil) dentro da categoria
+escolhida. Antes o sorteio era ao acaso sobre as inéditas da categoria — e, com
+as fáceis e médias já perguntadas pelo grupo, o que sobrava era majoritariamente
+difícil. A prioridade de perguntas inéditas e o filtro explícito
+(`!quiz dificuldade facil|medio|dificil`) continuam valendo como antes.
+
 ### Novas faixas da penalidade por precisão (06/12/2026)
 
 O acréscimo no erro usa o histórico **anterior** à resposta: 80% ou mais = 0;

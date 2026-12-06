@@ -37,6 +37,20 @@ test('tema/dificuldade são respeitados; variedade de temas não antecipa uma pe
     const oldest=selectLearningQuestion([],undefined,{category:'Direito Penal',difficulty:'Difícil'},()=>0,[],undefined,history);
     assert.equal(oldest.id,hard.id);
 });
+test('sem filtro, o nível espelha o acervo em vez de servir só o que sobrou de difícil',()=>{
+    // Grupo já viu quase tudo de Direito Penal; só restam 10 médias e 30 difíceis inéditas.
+    const dp=quizQuestions.filter(q=>q.category==='Direito Penal');
+    const kept=[...dp.filter(q=>q.difficulty==='Médio').slice(0,10),...dp.filter(q=>q.difficulty==='Difícil').slice(0,30)];
+    const history=Object.fromEntries(dp.filter(q=>!kept.includes(q)).map(q=>[q.id,known(now)]));
+    let medium=0;
+    for(let i=0;i<400;i++){
+        const q=selectLearningQuestion([],undefined,{category:'Direito Penal'},undefined,[],undefined,history);
+        if(q.difficulty==='Médio')medium++;
+    }
+    // Sorteio uniforme sobre as 40 inéditas daria ~100 médias; espelhando o acervo (62% médio) daria ~300.
+    assert.ok(medium>240,`esperava maioria média, saiu ${medium}/400`);
+    assert.ok(medium>400-medium,'a média deve superar a difícil');
+});
 test('abertura registra timestamp/contagem atomicamente, não duplica rodada aberta e persiste após reinício',async()=>{
     const group='persist@g.us';
     const first=await startQuiz(m(group),now,{theme:'penal'},{unlimited:true});

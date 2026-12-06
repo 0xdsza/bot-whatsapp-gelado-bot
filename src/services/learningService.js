@@ -27,6 +27,25 @@ export function quizFilter({theme,difficulty}={}){
     return filter;
 }
 const questionPool=filter=>quizQuestions.filter(q=>(!filter?.category||q.category===filter.category)&&(!filter?.difficulty||quizDifficulty(q.difficulty)===quizDifficulty(filter.difficulty)));
+// Quando o grupo já esgotou as fáceis e médias de uma categoria, sobram só difíceis
+// inéditas e o sorteio passaria a servir quase só difícil. O nível é sorteado então
+// espelhando a composição do acervo (mais médio, depois difícil e fácil).
+let levelShares;
+const bankShares=()=>{
+    levelShares ||= quizQuestions.reduce((counts,q)=>{const level=quizDifficulty(q.difficulty);counts[level]=(counts[level]||0)+1;return counts;},{});
+    return levelShares;
+};
+function pickByLevel(pool,pick){
+    const counts=pool.reduce((acc,q)=>{const level=quizDifficulty(q.difficulty);acc[level]=(acc[level]||0)+1;return acc;},{});
+    const levels=Object.keys(counts);
+    if(levels.length<2)return pool[pick(pool.length)];
+    const shares=bankShares();
+    const total=levels.reduce((sum,level)=>sum+(shares[level]||counts[level]),0);
+    let ticket=pick(total),chosen=levels.at(-1);
+    for(const level of levels){const weight=shares[level]||counts[level];if(ticket<weight){chosen=level;break;}ticket-=weight;}
+    const candidates=pool.filter(q=>quizDifficulty(q.difficulty)===chosen);
+    return candidates[pick(candidates.length)];
+}
 export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[],themeRun,history){
     const all=questionPool(filter).filter(q=>!excluded.includes(q.id));if(!all.length)throw new InputError('Não há perguntas para esse filtro.');
     const seen=q=>history?(history[q.id]?.legacySeen||Number.isFinite(history[q.id]?.lastAskedAt)):recent.includes(q.id);
@@ -47,7 +66,7 @@ export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=ran
     for(const c of topics){const w=weight(c);if(ticket<w){category=c;break;}ticket-=w;}
     const themePool=all.filter(q=>q.category===category),themeUnseen=themePool.filter(q=>!seen(q));
     const pool=history?rotationPriorityPool(themePool,history):(themeUnseen.length?themeUnseen:themePool);
-    return pool[pick(pool.length)];
+    return pickByLevel(pool,pick);
 }
 export function buildQuestion(question,now=Date.now(),duration=60000){
     const choices=question.options.map((text,index)=>({text,correct:index===question.answer}));
