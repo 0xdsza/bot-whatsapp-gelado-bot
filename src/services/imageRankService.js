@@ -1346,6 +1346,33 @@ const banUserImpl = async (userNumber, reason, duration, aliases = []) => {
     }
 };
 
+// Contagem e ban são persistidos juntos, na mesma operação serializada/atômica.
+export const QUIZ_VOTE_CHANGE_LIMIT=5;
+export const QUIZ_VOTE_BAN_MS=20*60*1000;
+const recordQuizPollVoteImpl=async({group,pollId,phone,aliases=[],letter,eventId,now=Date.now()})=>{
+    if(!group?.endsWith('@g.us')||!pollId||!/^\d+$/.test(phone)||!/^([A-D])$/.test(letter)||!eventId||!Number.isFinite(now))return null;
+    await loadDb();
+    const ids=[...new Set([phone,...aliases].map(v=>String(v).split('@')[0].split(':')[0]))];
+    const active=Object.entries(imageDb.bannedUsers).find(([key,ban])=>ids.some(id=>id===key||ban.aliases?.includes(id))&&(!ban.until||ban.until>now));
+    if(active)return active[1]; // Não substitui nem prolonga outro ban existente.
+    const tracking=database.quizPollVotes ||= {};
+    for(const [id,record] of Object.entries(tracking))if(record.updatedAt<now-86400000)delete tracking[id];
+    if(tracking[group]?.pollId!==pollId)tracking[group]={pollId,updatedAt:now,actors:{}};
+    const record=tracking[group];record.updatedAt=now;
+    const actor=record.actors[phone] ||= {letter,changes:0,eventIds:[]};
+    if(actor.eventIds.includes(eventId))return null;
+    actor.eventIds=[...actor.eventIds,eventId].slice(-64);
+    if(actor.letter!==letter){actor.changes++;actor.letter=letter;}
+    let ban=null;
+    if(actor.changes>=QUIZ_VOTE_CHANGE_LIMIT){
+        ban={reason:'Trocas excessivas de voto na mesma enquete (5 alterações; bloqueio de 20 minutos).',aliases:ids,until:now+QUIZ_VOTE_BAN_MS};
+        for(const [key,old] of Object.entries(imageDb.bannedUsers))if(ids.some(id=>key===id||old.aliases?.includes(id)))delete imageDb.bannedUsers[key];
+        imageDb.bannedUsers[phone]=ban;
+    }
+    await saveDb();return ban;
+};
+export const recordQuizPollVote=inGroup(()=>'__moderation__',recordQuizPollVoteImpl);
+
 const banKeys=values=>new Set((Array.isArray(values)?values:[values]).filter(Boolean).map(v=>String(v).split('@')[0].split(':')[0]));
 const matchingBan=(ids,key,ban)=>ids.has(key)||ban.aliases?.some(id=>ids.has(id));
 const unbanUserImpl = async (userNumber, aliases = []) => {

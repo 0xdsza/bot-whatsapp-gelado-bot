@@ -1,6 +1,10 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
+🛑 *TROCAS EXCESSIVAS DE VOTO*
+• Ao trocar de opção 5 vezes na mesma enquete aberta do quiz, a pessoa fica 20 minutos sem usar o bot em todos os grupos.
+• Só o primeiro voto conta como resposta. Repetir a mesma opção não conta como troca.
+
 🔥 *NOVO DIFÍCIL: 400 PERGUNTAS*
 • Todas as 346 perguntas que estavam no Difícil passaram para Médio.
 • O Difícil agora tem 400 perguntas novas, com conteúdo avançado, casos e explicações nos 24 temas.

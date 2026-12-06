@@ -597,3 +597,18 @@ As 346 perguntas anteriormente classificadas como Difícil passam a Médio no ca
 conservando IDs, gabaritos e histórico. O novo Difícil contém 400 perguntas autorais
 avançadas, com explicação, nos mesmos 24 temas. Pontos já registrados não são recalculados.
 Consulte [critérios, distribuição e referências](docs/quiz-v11-references.md).
+
+### Proteção contra trocas excessivas de voto
+
+Na mesma enquete aberta do quiz, o primeiro voto estabelece a opção inicial.
+A quinta mudança para outra alternativa gera ban global do bot por 20 minutos,
+com liberação automática. Repetições da mesma opção, IDs duplicados, opções inválidas,
+votos sem alternativa legível, enquetes encerradas ou desconhecidas e o menu
+“Nova pergunta / i miss u” não entram na contagem. A regra inclui perguntas da
+Estrela da Sorte. O primeiro voto segue sendo a única resposta válida.
+
+Telefone e LID confirmados compartilham a contagem. Cada nova enquete começa
+com contador próprio. Contagem e ban são gravados juntos em `imageRank.json`,
+sem alterar pontos ou o histórico do quiz. Um ban existente não é encurtado nem
+prolongado por novos votos. `!unban` e `!desbanir` continuam funcionando.
+O bloqueio impede usar o bot; não remove a pessoa do grupo do WhatsApp.

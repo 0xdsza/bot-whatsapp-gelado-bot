@@ -1,3 +1,4 @@
+import {observeQuizVote} from './services/quizVoteAbuseService.js';
 import {quizNextButton} from './services/quizNextMenuService.js';
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from './services/moderationService.js';
 import {isOwner,isQuizAdmin,botControlCommands} from './services/permissions.js';
@@ -234,6 +235,7 @@ export async function processMessage(message, instance) {
     // Voto nas enquetes do quiz vira o comando equivalente e segue o mesmo caminho de um comando digitado.
     const pollUpdate=unwrapMessageContent(message.message).pollUpdateMessage;
     let verifiedPollAnswer=false;
+    let pollAnswerLetter, pollClaimed=false;
     if (pollUpdate) {
         const vote=await quizPollVote(remoteJid,pollUpdate,message.receivedAt||Date.now());
         if (!vote) return;
@@ -242,6 +244,7 @@ export async function processMessage(message, instance) {
         message.message={conversation:`!${vote.command}`};
         message.quizPollId=vote.pollId;
         verifiedPollAnswer=!!vote.letter;
+        pollAnswerLetter=vote.letter;
     }
     const buttonContent=unwrapMessageContent(message.message);
     if(buttonContent.buttonsResponseMessage){
@@ -273,6 +276,16 @@ export async function processMessage(message, instance) {
     message.message=unwrapMessageContent(message.message);
     const ban=await blockedUser(message,instance);
     if(ban){if(!ban.identityUnavailable)cancelFlow(message);if(!(await claimIncoming(instance,message)))return;await trace('usuário bloqueado');if(incomingCommand&&shouldNotifyBan(message))await sendReply(instance,remoteJid,banNotice(ban),message.key.id);return;}
+    if(verifiedPollAnswer && await groupAllows(remoteJid,'quiz')){
+        if(!(await claimIncoming(instance,message)))return;
+        pollClaimed=true;
+        const restriction=await observeQuizVote(message,instance,pollAnswerLetter);
+        if(restriction){
+            cancelFlow(message);
+            if(shouldNotifyBan(message))await sendReply(instance,remoteJid,banNotice(restriction),message.key.id);
+            return;
+        }
+    }
     await cacheIncomingMedia(message);
     const reaction=message.message?.reactionMessage || message.message?.reaction;
     if (reaction) {
@@ -291,7 +304,7 @@ export async function processMessage(message, instance) {
         if (rateActor && shouldWarnRate(remoteJid,Date.now(),rateActor)) await sendReply(instance,remoteJid,'⏳ Você repetiu este comando muitas vezes. Aguarde um pouco para usá-lo novamente.',message.key.id);
         return;
     }
-    if (!(await claimIncoming(instance,message))) {await trace('mensagem duplicada');return;}
+    if (!pollClaimed && !(await claimIncoming(instance,message))) {await trace('mensagem duplicada');return;}
     if (command==='cancelar') {cancelFlow(message);await sendReply(instance,remoteJid,'Configuração cancelada.',message.key.id);return;}
     // Conteúdo de mídia pode completar um fluxo; texto comum não gera resposta.
     if (command) {
