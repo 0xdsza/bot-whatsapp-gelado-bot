@@ -22,28 +22,28 @@ const lastRound=async group=>Object.values((await read()).voteBans||{}).findLast
 test.afterEach(async()=>{const {updateSettings}=await import('../src/services/operationsService.js');await updateSettings({defaultEnabled:true,cooldownSeconds:5,groupPerMinute:20});failPoll=false;failMetadata=false;try{for(const p of Object.keys((await read()).bannedUsers||{}))await unbanUser(p);}catch(error){if(error.code!=='ENOENT')throw error;}});
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 
-test('comando abre enquete: seis SIM únicos banem por 30 minutos uma única vez',async()=>{
+test('comando abre enquete: quatro SIM únicos banem por 30 minutos uma única vez',async()=>{
  const {updateSettings}=await import('../src/services/operationsService.js');await updateSettings({defaultEnabled:true,cooldownSeconds:120,groupPerMinute:1});
  const group='approve@g.us';await processMessage(message(group),'general');
  const p=polls.at(-1),r=await lastRound(group);assert.equal(r.status,'open');assert.equal(r.expiresAt-r.openedAt,VOTE_BAN_WINDOW_MS);assert.deepEqual(r.votes,{});
- assert.deepEqual(p.options,VOTE_BAN_OPTIONS);assert.deepEqual(p.settings,{hideParticipantName:true,messageVersion:6});assert.match(p.name,/6 votos SIM/);
+ assert.deepEqual(p.options,VOTE_BAN_OPTIONS);assert.deepEqual(p.settings,{hideParticipantName:true,messageVersion:6});assert.match(p.name,/4 votos SIM/);
  await vote(group,p.id,0);await vote(group,p.id,0,0,undefined,true);await vote(group,p.id,0,1);
  assert.equal(Object.keys((await lastRound(group)).votes).length,1,'telefone, LID e troca não duplicam voto');
- for(let i=1;i<5;i++)await vote(group,p.id,i);assert.equal(await checkBan(phone(7)),null);
- const before=Date.now();await vote(group,p.id,5);const after=Date.now();
+ await vote(group,p.id,1);await vote(group,p.id,2);assert.equal(await checkBan(phone(7)),null);
+ const before=Date.now();await vote(group,p.id,3);const after=Date.now();
  const ban=await checkBan([phone(7),String(980007)]);assert.ok(ban.until>=before+VOTE_BAN_TARGET_MS&&ban.until<=after+VOTE_BAN_TARGET_MS);
- assert.equal(await checkBan(phone(0)),null);assert.match(sent.at(-1).text,/aprovado: 6\/6/);
+ assert.equal(await checkBan(phone(0)),null);assert.match(sent.at(-1).text,/aprovado: 4\/4/);
  const final=await lastRound(group);assert.equal(final.delivery,'sent');assert.equal(final.approved,true);
  const count=sent.length;await vote(group,p.id,8);await runVoteBanTimers();assert.equal(sent.length,count);assert.equal((await checkBan(phone(7))).until,ban.until);
  await processMessage({key:key('another@g.us',7),message:{conversation:'!ping'}},'general');assert.match(sent.at(-1).text,/banido/);
 });
 
-test('prazo sem seis SIM bane o autor por 10 minutos; NÃO não contribui para o quórum',async()=>{
+test('prazo sem quatro SIM bane o autor por 10 minutos; NÃO não contribui para o quórum',async()=>{
  const group='failed@g.us',r=await startVoteBan(message(group),'general');
- for(let i=0;i<5;i++)await vote(group,r.pollId,i);await vote(group,r.pollId,8,1);
- const state=await lastRound(group);assert.equal(Object.values(state.votes).filter(v=>v==='yes').length,5);
+ for(let i=0;i<3;i++)await vote(group,r.pollId,i);await vote(group,r.pollId,8,1);
+ const state=await lastRound(group);assert.equal(Object.values(state.votes).filter(v=>v==='yes').length,3);
  await runVoteBanTimers({now:r.expiresAt});
- assert.equal(await checkBan(phone(7)),null);const ban=await checkBan(phone(0));assert.equal(ban.until,r.expiresAt+VOTE_BAN_CREATOR_MS);assert.match(sent.at(-1).text,/5\/6/);assert.match(sent.at(-1).text,/10 minutos/);
+ assert.equal(await checkBan(phone(7)),null);const ban=await checkBan(phone(0));assert.equal(ban.until,r.expiresAt+VOTE_BAN_CREATOR_MS);assert.match(sent.at(-1).text,/3\/4/);assert.match(sent.at(-1).text,/10 minutos/);
  await runVoteBanTimers({now:r.expiresAt+5000});assert.equal((await checkBan(phone(0))).until,ban.until);
 });
 
@@ -70,7 +70,7 @@ test('votos desconhecidos, de fora do grupo, bloqueados e fora do prazo não apr
  await vote(group,'WRONG',0);await vote(group,r.pollId,35);
  await banUser(phone(2),'manual','permanent');await vote(group,r.pollId,2);
  assert.deepEqual((await lastRound(group)).votes,{});
- for(let i=0;i<5;i++)await voteBanStore('vote',{id:r.id,group,pollId:r.pollId,phone:phone(i),choice:'yes'},r.openedAt+1);
+ for(let i=0;i<3;i++)await voteBanStore('vote',{id:r.id,group,pollId:r.pollId,phone:phone(i),choice:'yes'},r.openedAt+1);
  const accepted=await castVoteBan({key:key(group,5)},'general',{id:r.id,pollId:r.pollId,choice:'yes'},{now:r.expiresAt});
  assert.equal(accepted,false);assert.equal((await lastRound(group)).approved,false);assert.equal(await checkBan(phone(7)),null);
 });
@@ -92,19 +92,19 @@ test('bans existentes mais fortes e os dados anteriores são preservados',async(
  const after=await read();assert.deepEqual(after.groups,before.groups);assert.deepEqual(after.quizPollVotes,before.quizPollVotes);
 });
 
-test('primeiro NÃO é definitivo e trocas não fabricam seis votos positivos',async()=>{
+test('primeiro NÃO é definitivo e trocas não fabricam quatro votos positivos',async()=>{
  const group='first-vote@g.us',r=await startVoteBan(message(group,6),'general');
  await vote(group,r.pollId,0,1);
  for(let i=0;i<10;i++)await vote(group,r.pollId,0,i%2);
  assert.equal((await lastRound(group)).votes[phone(0)],'no');assert.equal(await checkBan(phone(0)),null);
- for(let i=1;i<=5;i++)await vote(group,r.pollId,i);
+ for(let i=1;i<=3;i++)await vote(group,r.pollId,i);
  assert.equal((await lastRound(group)).status,'open');assert.equal(await checkBan(phone(7)),null);
- await vote(group,r.pollId,6);assert.equal((await lastRound(group)).approved,true);assert.ok(await checkBan(phone(7)));
+ await vote(group,r.pollId,4);assert.equal((await lastRound(group)).approved,true);assert.ok(await checkBan(phone(7)));
 });
 
 test('voto recebido antes do prazo conta mesmo quando a fila processa depois',async()=>{
  const group='queued@g.us',r=await startVoteBan(message(group),'general');
- for(let i=0;i<5;i++)await voteBanStore('vote',{id:r.id,group,pollId:r.pollId,phone:phone(i),choice:'yes'},r.openedAt+1);
+ for(let i=0;i<3;i++)await voteBanStore('vote',{id:r.id,group,pollId:r.pollId,phone:phone(i),choice:'yes'},r.openedAt+1);
  const now=r.expiresAt+500;
  const accepted=await castVoteBan({key:key(group,5),receivedAt:r.expiresAt-1},'general',{id:r.id,pollId:r.pollId,choice:'yes'},{now});
  assert.equal(accepted,true);assert.equal((await lastRound(group)).approved,true);assert.equal((await checkBan(phone(7))).until,now+VOTE_BAN_TARGET_MS);

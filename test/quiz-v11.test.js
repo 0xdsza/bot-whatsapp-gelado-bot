@@ -10,16 +10,16 @@ const baseline=JSON.parse(fs.readFileSync(new URL('./fixtures/quiz-before-v11.js
 const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const correct=id=>{const q=v11Questions.find(q=>q.id===id);assert.ok(q,id);return q.options[q.answer];};
 test('as 346 difíceis anteriores passam a Médio sem alterar IDs, conteúdo ou gabaritos',()=>{
-    const old=quizQuestions.filter(q=>!q.id.startsWith('v11-'));
+    const old=quizQuestions.filter(q=>!q.id.startsWith('v11-')&&!q.id.startsWith('v12-'));
     assert.equal(old.length,baseline.count);assert.equal(baseline.hardIds.length,346);
     assert.equal(createHash('sha256').update(JSON.stringify(old.map(({difficulty,...rest})=>rest))).digest('hex'),baseline.contentSha256);
     for(const id of baseline.hardIds)assert.equal(old.find(q=>q.id===id)?.difficulty,'Médio',id);
     assert.equal(old.filter(q=>q.difficulty==='Difícil').length,0);
 });
 test('o novo Difícil contém exatamente 400 inéditas completas nos 24 temas',()=>{
-    assert.equal(v11Questions.length,400);assert.equal(quizQuestions.length,1860);
-    assert.deepEqual(quizQuestions.filter(q=>q.difficulty==='Difícil'),v11Questions);
-    assert.equal(new Set(quizQuestions.map(q=>normalize(q.text))).size,1860);
+    assert.equal(v11Questions.length,400);assert.equal(quizQuestions.length,2060);
+    assert.deepEqual(quizQuestions.filter(q=>q.difficulty==='Difícil'&&!q.id.startsWith('v12-')),v11Questions);
+    assert.equal(new Set(quizQuestions.map(q=>normalize(q.text))).size,2060);
     const counts={};
     for(const q of v11Questions){
         counts[q.category]=(counts[q.category]||0)+1;
@@ -32,10 +32,10 @@ test('o novo Difícil contém exatamente 400 inéditas completas nos 24 temas',(
         const round=buildQuestion(q);assert.equal(round.options[round.answer],q.options[q.answer]);assert.equal(round.explanation,v11Explanations[q.id]);
     }
     assert.equal(Object.keys(counts).length,24);assert.equal(Object.values(counts).filter(n=>n===20).length,16);assert.equal(Object.values(counts).filter(n=>n===10).length,8);
-    assert.deepEqual(Object.keys(counts).sort(),quizCatalog().map(([name])=>name).sort());
+    assert.deepEqual(Object.keys(counts).sort(),quizCatalog().map(([name])=>name).filter(name=>name!=='Bíblia').sort());
 });
 test('todos os filtros difíceis usam a nova seleção e preservam rotação sem repetição',()=>{
-    for(const [category] of quizCatalog()){
+    for(const [category] of quizCatalog().filter(([name])=>name!=='Bíblia')){
         const filter=quizFilter({theme:category,difficulty:'dificil'}),seen=[];
         const count=v11Questions.filter(q=>q.category===category).length;
         for(let i=0;i<count;i++){

@@ -11,6 +11,7 @@ export const helpCategories = [
         ['quiz','!quiz resultado — último resultado, com os acertos e descontos'],['quiz','!quiz acervo — quantidade de perguntas por tema'],
         ['usos','!usos / !usos 2 — saldo diário de quiz dos participantes do grupo'],
         ['precisao','!precisao / !precisao 2 — ranking de precisão, com acertos e respostas'],
+        ['quiz','!quiz tema biblia — 200 perguntas de Antigo e Novo Testamento'],
         ['quiz','!quiz tema politica / historiabrasil / filosofia — temas novos'],
         ['quiz','!quiz temas — assuntos disponíveis'],['quiz','!quiz tema calculo — escolhe um tema'],
         ['quiz','!quiz dificuldade medio — fácil/médio/difícil'],['quiz','!quiz aleatorio — mistura temas e níveis'],
@@ -36,7 +37,7 @@ export const helpCategories = [
         ['trocar','!trocar aceitar ID / !trocar cancelar ID']]},
     {id:'grupo',label:'👥 Grupo e lembretes',entries:[
         ['admin','!admin — superadmins e admins do quiz presentes no grupo'],
-        ['voteban','!voteban @pessoa — 6 votos SIM em 2 min; ban de 30 min'],
+        ['voteban','!voteban @pessoa — 4 votos SIM em 2 min; ban de 30 min'],
         ['enquete','!enquete Pergunta | Opção 1 | Opção 2'],['sorteio','!sorteio @pessoa1 @pessoa2 — sorteia um participante'],
         ['aniversario','!aniversario cadastrar 15/08 / lista / remover'],['lembrete','!lembrete 30m beber água — lembrete pessoal'],
         ['lembrete','!lembrete listar / !lembrete cancelar ID']]},

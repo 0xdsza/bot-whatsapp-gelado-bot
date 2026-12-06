@@ -1,3 +1,4 @@
+import {v12Explanations} from './quizQuestionsV12.js';
 import {v11Explanations} from './quizQuestionsV11.js';
 import {v10Explanations} from './quizQuestionsV10.js';
 import {v8Explanations} from './quizQuestionsV8.js';
@@ -235,4 +236,4 @@ export const quizExplanations = {
   "v5-extra-09": "0,25 equivale a 25/100, que se simplifica para 1/4.",
   "v5-extra-10": "Os fatores se multiplicam: 1,1×1,1 = 1,21. O aumento total é 21%, não 20%."
 };
-Object.assign(quizExplanations,v6Explanations,v7Explanations,v8Explanations,v9Explanations,v10Explanations,v11Explanations);
+Object.assign(quizExplanations,v6Explanations,v7Explanations,v8Explanations,v9Explanations,v10Explanations,v11Explanations,v12Explanations);

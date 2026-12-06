@@ -13,11 +13,11 @@ const m=group=>({key:{remoteJid:group,participant:'111@s.whatsapp.net'},pushName
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 test('100 perguntas novas cumprem as cotas e têm alternativas e explicações completas',()=>{
     const added=quizQuestions.filter(q=>q.id.startsWith('v5-'));
-    assert.equal(added.length,100);assert.equal(quizQuestions.length,1860);
+    assert.equal(added.length,100);assert.equal(quizQuestions.length,2060);
     for(const [category,count]of [['Geografia',20],['League of Legends',15],['Valorant',15],['Conhecimentos gerais',40]])assert.equal(added.filter(q=>q.category===category).length,count);
     assert.ok(added.filter(q=>q.difficulty==='Médio').length>=60);
     for(const q of added){assert.equal(q.options.length,4);assert.equal(new Set(q.options).size,4);assert.ok(q.options[q.answer]);assert.ok(quizExplanations[q.id]?.length>20);}
-    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,1860);
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,2060);
 });
 test('pontuação é 4/6/8, mantém o nome antigo de nível e filtros aceitam fácil e médio',()=>{
     assert.equal(quizPoints('Fácil'),4);assert.equal(quizPoints('medio'),6);assert.equal(quizPoints('Intermediário'),6);assert.equal(quizPoints('Difícil'),8);

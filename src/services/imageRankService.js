@@ -1322,7 +1322,7 @@ const giftToUserImpl = async (giverNumber, receiverNumber) => {
     return null; // Success
 };
 
-// Decisão, seis votos e banimento são uma única gravação atômica.
+// Decisão, quatro votos e banimento são uma única gravação atômica.
 export const voteBanStore=inGroup(()=>'__moderation__',async(action,payload={},now=Date.now())=>{
     await loadDb();
     const {value,changed}=applyVoteBanAction(database,action,payload,now);

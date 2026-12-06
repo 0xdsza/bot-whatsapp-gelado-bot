@@ -5,11 +5,11 @@ import {quizExplanations} from '../src/content/quizExplanations.js';
 import {v10Questions,v10Explanations,v10References} from '../src/content/quizQuestionsV10.js';
 import {quizCatalog,quizFilter,selectLearningQuestion,buildQuestion} from '../src/services/learningService.js';
 const normalize=s=>s.normalize('NFD').replace(/\p{Diacritic}/gu,'').toLowerCase().replace(/[^a-z0-9]/g,'');
-test('200 questões penais inéditas, completas e referenciadas; acervo total de 1860',()=>{
+test('200 questões penais inéditas, completas e referenciadas; acervo total de 2060',()=>{
     assert.equal(v10Questions.length,200);
-    assert.equal(quizQuestions.length,1860);
-    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,1860);
-    assert.equal(new Set(quizQuestions.map(q=>normalize(q.text))).size,1860);
+    assert.equal(quizQuestions.length,2060);
+    assert.equal(new Set(quizQuestions.map(q=>q.id)).size,2060);
+    assert.equal(new Set(quizQuestions.map(q=>normalize(q.text))).size,2060);
     const previous=new Set(quizQuestions.filter(q=>!q.id.startsWith('v10-')).map(q=>normalize(q.text)));
     const counts={};
     for(const q of v10Questions){
@@ -25,7 +25,7 @@ test('200 questões penais inéditas, completas e referenciadas; acervo total de
     }
     assert.deepEqual(counts,{'Fácil':24,'Médio':122,'Difícil':54});
     assert.equal(quizCatalog().find(([name])=>name==='Direito Penal')[1],220);
-    assert.equal(quizCatalog().length,24);
+    assert.equal(quizCatalog().length,25);
 });
 test('tema penal e aliases selecionam somente Direito Penal em cada dificuldade',()=>{
     for(const theme of ['penal','direitopenal','Direito Penal']){

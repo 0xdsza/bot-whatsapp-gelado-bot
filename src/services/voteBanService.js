@@ -25,7 +25,7 @@ export async function startVoteBan(message,instance,{poll=sendPoll,now=Date.now(
     await runVoteBanTimers({now});
     const round=await voteBanStore('prepare',{id:randomUUID(),group,instance,creator:{phone:creator.phone,aliases:creator.aliases},target:{phone:target.phone,aliases:target.aliases},adminExempt},now);
     try{
-        const title=`🗳️ Banir ${target.phone} por 30 min?\n6 votos SIM em 2 minutos. Só o primeiro voto conta.\nSem 6 SIM: autor banido por 10 min, exceto admins.`;
+        const title=`🗳️ Banir ${target.phone} por 30 min?\n4 votos SIM em 2 minutos. Só o primeiro voto conta.\nSem 4 SIM: autor banido por 10 min, exceto admins.`;
         const sent=await poll(instance,group,title,VOTE_BAN_OPTIONS,{hideParticipantName:true,messageVersion:6});
         if(!sent?.key?.id)throw Error('Enquete sem identificador.');
         // O prazo começa depois de a API confirmar a criação da enquete.

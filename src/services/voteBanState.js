@@ -1,5 +1,5 @@
 import {InputError} from './communityStore.js';
-export const VOTE_BAN_REQUIRED=6;
+export const VOTE_BAN_REQUIRED=4;
 export const VOTE_BAN_WINDOW_MS=2*60*1000;
 export const VOTE_BAN_TARGET_MS=30*60*1000;
 export const VOTE_BAN_CREATOR_MS=10*60*1000;
@@ -21,8 +21,8 @@ function settle(db,round,now){
     const yes=Object.values(round.votes).filter(v=>v==='yes').length;
     const approved=yes>=VOTE_BAN_REQUIRED;
     let penalty=null;
-    if(approved)penalty={person:round.target,duration:VOTE_BAN_TARGET_MS,reason:'Voteban aprovado com 6 votos positivos (30 minutos).'};
-    else if(!round.adminExempt)penalty={person:round.creator,duration:VOTE_BAN_CREATOR_MS,reason:'Voteban não atingiu 6 votos positivos (10 minutos).'};
+    if(approved)penalty={person:round.target,duration:VOTE_BAN_TARGET_MS,reason:'Voteban aprovado com 4 votos positivos (30 minutos).'};
+    else if(!round.adminExempt)penalty={person:round.creator,duration:VOTE_BAN_CREATOR_MS,reason:'Voteban não atingiu 4 votos positivos (10 minutos).'};
     round.status='closed';round.approved=approved;round.closedAt=now;round.yes=yes;
     if(penalty){const {ban,retained}=timedBan(db,penalty.person,penalty.duration,penalty.reason,now);round.penalty={phone:penalty.person.phone,until:ban.until,duration:penalty.duration,retained};}
     round.delivery='pending';

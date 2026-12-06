@@ -102,7 +102,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
         await reply(message,instance,'📚 *Temas do quiz*\n\n'+quizThemes().map(([key,label])=>`• ${key}: ${label}`).join('\n')+'\n\n!quiz tema calculo\n!quiz tema programacao dificil\n!quiz dificuldade medio\n!quiz aleatorio\nOs filtros valem para as próximas rodadas deste grupo. Nem todo tema tem questões nos três níveis.');return;
     }
     if(action==='acervo'){
-        const catalog=quizCatalog();await reply(message,instance,`📚 *ACERVO DO QUIZ*\n━━━━━━━━━━━━━━━━━━\n\n${catalog.map(([theme,count])=>`• ${theme}: *${count}*`).join('\n')}\n\n🏆 *${catalog.reduce((n,[,count])=>n+count,0)} perguntas em ${catalog.length} temas*\n🧠 !quiz temas — como escolher\n🆕 !quiz tema politica • !quiz tema historiabrasil • !quiz tema filosofia`);return;
+        const catalog=quizCatalog();await reply(message,instance,`📚 *ACERVO DO QUIZ*\n━━━━━━━━━━━━━━━━━━\n\n${catalog.map(([theme,count])=>`• ${theme}: *${count}*`).join('\n')}\n\n🏆 *${catalog.reduce((n,[,count])=>n+count,0)} perguntas em ${catalog.length} temas*\n🧠 !quiz temas — como escolher\n🆕 !quiz tema biblia • !quiz tema politica • !quiz tema historiabrasil • !quiz tema filosofia`);return;
     }
     let options;
     if(action==='tema'){

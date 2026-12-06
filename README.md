@@ -105,7 +105,7 @@ quais foram doados ou ganhos. Nenhum ponto, histórico ou saldo é resetado.
 
 ### Direito Penal: 200 perguntas novas (05/12/2026)
 
-O acervo tem **1.860 perguntas em 24 temas**, incluindo **220 de Direito Penal
+O acervo tem **2.060 perguntas em 25 temas**, incluindo **220 de Direito Penal
 brasileiro**, com quatro alternativas, explicação e referência ao artigo do
 Código Penal. Use `!quiz tema penal` ou `!quiz tema direitopenal`; `!quiz acervo`
 mostra as quantidades. Há 24 fáceis, 176 médias e 20 difíceis. O tema cobre teoria
@@ -594,8 +594,8 @@ Telefone e LID verificados compartilham a carteira. O serviço salva resultados 
 ### Novo nível Difícil (06/12/2026)
 
 As 346 perguntas anteriormente classificadas como Difícil passam a Médio no catálogo,
-conservando IDs, gabaritos e histórico. O novo Difícil contém 400 perguntas autorais
-avançadas, com explicação, nos mesmos 24 temas. Pontos já registrados não são recalculados.
+conservando IDs, gabaritos e histórico. O bloco V11 acrescentou 400 perguntas autorais
+avançadas, com explicação, nos 24 temas existentes naquela inclusão. Pontos já registrados não são recalculados.
 Consulte [critérios, distribuição e referências](docs/quiz-v11-references.md).
 
 ### Proteção contra trocas excessivas de voto
@@ -619,9 +619,9 @@ Qualquer participante não bloqueado pode usar `!voteban @pessoa`. Só uma vota�
 pode ficar aberta por grupo; alvo e autor devem ser participantes confirmados.
 O prazo é **2 minutos**, contado após a API confirmar o envio da enquete.
 
-- **6 votos SIM de pessoas diferentes:** o alvo recebe ban global do bot por 30 minutos,
-  imediatamente no sexto voto, sem esperar o restante do prazo.
-- **Menos de 6 votos SIM ao encerrar:** o autor recebe ban global de 10 minutos.
+- **4 votos SIM de pessoas diferentes:** o alvo recebe ban global do bot por 30 minutos,
+  imediatamente no quarto voto, sem esperar o restante do prazo.
+- **Menos de 4 votos SIM ao encerrar:** o autor recebe ban global de 10 minutos.
   Administradores do WhatsApp, admins de quiz e superadmins são isentos dessa
   penalidade se tinham essa condição na abertura da votação.
 - Só o primeiro voto válido de cada contato conta; telefone e LID não duplicam voto.
@@ -671,3 +671,22 @@ não substitui a classificação anterior salva. Arquivo histórico e limpeza s�
 persistidos na mesma gravação atômica. A mesma mensagem não pode resetar de novo
 nem apagar pontos conquistados depois dela. O superadmin pode usar `!resetar`
 mesmo com o grupo pausado; outros administradores não ganham essa permissão.
+
+### Tema Bíblia: 200 perguntas
+
+`!quiz tema biblia` (ou `!quiz tema bíblia`) seleciona o novo tema **Bíblia**.
+Use `!quiz tema biblia facil`, `medio` ou `dificil` para escolher o nível.
+São 100 perguntas do Antigo Testamento e 100 do Novo, distribuídas em 60 fáceis,
+120 médias e 20 difíceis, com quatro alternativas e explicação contendo livro,
+capítulo e versículo. O acervo completo passa a 2.060 perguntas em 25 temas.
+
+Os enunciados são autorais e as referências foram conferidas no texto bíblico.
+A seleção evita questões de interpretação doutrinária e contagens de livros que
+dependem do cânon adotado. Usa livros compartilhados pelas principais tradições
+cristãs; grafias alternativas de nomes são explicadas quando necessário.
+[Referências e critérios](docs/quiz-biblia-references.md).
+
+A inclusão preserva IDs, níveis e explicações das 1.860 perguntas anteriores,
+pontos, rank anterior e histórico de rotação. As novas perguntas entram na mesma
+prioridade de inéditas por grupo. O filtro salvo vale para as próximas rodadas;
+uma rodada já aberta continua com a pergunta que recebeu ao ser criada.

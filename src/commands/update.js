@@ -1,14 +1,20 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
+📖 *NOVO TEMA: BÍBLIA — 200 PERGUNTAS*
+• 100 do Antigo Testamento e 100 do Novo, com explicações e referências de livro, capítulo e versículo.
+• 60 fáceis, 120 médias e 20 difíceis.
+• !quiz tema biblia — jogar; !quiz tema biblia dificil — filtrar o nível.
+• Acervo: 2.060 perguntas em 25 temas. Pontos e histórico preservados.
+
 📜 *RANK ANTERIOR E !resetar*
 • Só o superadmin pode usar !resetar para reiniciar o ranking do grupo e a temporada atual.
 • Antes de zerar, ficam salvos posição, elo e pontos de cada pessoa. Veja em !perfil → Rank anterior.
 • Precisão, revisões, conquistas, usos e temporadas encerradas são preservados.
 
 🗳️ *NOVO: !voteban @pessoa*
-• Enquete de 2 minutos; 6 pessoas votando SIM banem o alvo do bot por 30 minutos.
-• Sem 6 votos SIM, quem iniciou recebe ban de 10 minutos, exceto quem era administrador ao abrir.
+• Enquete de 2 minutos; 4 pessoas votando SIM banem o alvo do bot por 30 minutos.
+• Sem 4 votos SIM, quem iniciou recebe ban de 10 minutos, exceto quem era administrador ao abrir.
 • Um voto por pessoa; só o primeiro conta. O autor precisa votar para somar seu SIM.
 • Os bloqueios valem em todos os grupos do bot e expiram automaticamente.
 
@@ -18,7 +24,7 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
 🔥 *NOVO DIFÍCIL: 400 PERGUNTAS*
 • Todas as 346 perguntas que estavam no Difícil passaram para Médio.
-• O Difícil agora tem 400 perguntas novas, com conteúdo avançado, casos e explicações nos 24 temas.
+• O bloco avançado inclui 400 perguntas, com casos e explicações nos 24 temas anteriores.
 • Seus pontos e o histórico das perguntas antigas foram preservados.
 • !quiz dificil — testar o novo nível; !quiz acervo — ver os temas.
 
@@ -51,7 +57,7 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 • Teoria do crime, aplicação da lei penal, penas e crimes em espécie, com alternativas, explicação e artigo do Código Penal.
 • !quiz tema penal — jogar esse tema.
 • !quiz tema penal dificil — filtrar a dificuldade.
-• !quiz acervo — 1.860 perguntas em 24 temas.
+• !quiz acervo — 2.060 perguntas em 25 temas.
 
 ▶️ *PRÓXIMA PERGUNTA*
 • Depois do resultado, uma enquete: ▶️ Nova pergunta / i miss u.
