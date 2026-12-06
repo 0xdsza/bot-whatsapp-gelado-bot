@@ -1,6 +1,12 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
+🎯 *PENALIDADE POR PRECISÃO*
+• Com histórico de respostas, errar com precisão abaixo de 80% acrescenta pontos ao desconto base.
+• Acima de 70% e abaixo de 80%: +1; em 70%: +2; em 60%: +3; em 50%: +4, seguindo a cada 10 pontos percentuais.
+• Em 80% ou mais não há acréscimo. Sem respostas anteriores, fica apenas o desconto base.
+• O cálculo usa a precisão anterior à resposta e vale para quiz, desafios e Estrela da Sorte.
+
 🎖️ *ELOS COM INTERVALOS DOBRADOS*
 • Cada divisão agora exige 100 pontos até Prata, 140 em Ouro/Platina e 200 do Diamante para cima.
 • Seus pontos foram preservados. Apenas a classificação do elo muda com a nova tabela.

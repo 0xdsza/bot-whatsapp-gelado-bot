@@ -175,7 +175,7 @@ export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
         round.attempts[actor]=answer;
         const correct='ABCD'.indexOf(answer)===round.answer;
         recordQuizAttempt(g,actor,displayName(message),round,correct,now);
-        if(!correct){const score=penalizeQuizPoints(g,actor,displayName(message),now,round);return {correct:false,lost:score.lost,points:score.points};}
+        if(!correct){const score=penalizeQuizPoints(g,actor,displayName(message),now,round,undefined,messageIdentity(message).phone?`${messageIdentity(message).phone}@s.whatsapp.net`:undefined);return {correct:false,lost:score.lost,points:score.points};}
         round.status='answered';round.winner=actor;
         const before=eloFor(g.scores[actor]?.points);const score=awardQuizPoints(g,actor,displayName(message),now,round);const elo=eloFor(score.points);
         if(round.star)g.stats[actor].stars=(g.stats[actor].stars||0)+1;

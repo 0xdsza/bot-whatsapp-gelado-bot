@@ -57,7 +57,7 @@ export async function settleTimedQuiz(group,now=Date.now()){
             const correct='ABCD'.indexOf(response.answer)===r.answer;
             recordQuizAttempt(g,response.actor,response.name,r,correct,now);
             const before=eloFor(g.scores[response.actor]?.points);
-            const score=correct?awardQuizPoints(g,response.actor,response.name,now,r,timedAward(quizPoints(r.difficulty),place++)):penalizeQuizPoints(g,response.actor,response.name,now,r,{correct:response.priorCorrect,attempts:response.priorAttempts});
+            const score=correct?awardQuizPoints(g,response.actor,response.name,now,r,timedAward(quizPoints(r.difficulty),place++)):penalizeQuizPoints(g,response.actor,response.name,now,r,{correct:response.priorCorrect,attempts:response.priorAttempts},response.key);
             const elo=eloFor(score.points);
             r.results.push({...response,correct,points:score.points,awarded:score.awarded||0,lost:score.lost||0,accuracyExtra:score.accuracyExtra||0,elo:elo.label,promoted:elo.label!==before.label});
         }

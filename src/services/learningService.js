@@ -1,7 +1,8 @@
+import {appliedAccuracyPenalty} from './quizAccuracyPolicy.js';
 import {ensureQuizQuestionHistory,recordQuizQuestionAsked,rotationPriorityPool} from './quizRotationService.js';
 import {quizWallet,bindMessageQuizWallet} from './quizWalletService.js';
 import {recordAchievement} from './achievementService.js';
-import {quizDifficulty,quizPoints,quizPenalty,accuracyPenalty} from './quizScoring.js';
+import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
 import {quizQuestions} from '../content/quizQuestions.js';
@@ -69,8 +70,8 @@ export function awardQuizPoints(g,actor,name,now=Date.now(),round,amount){
     if(!Number.isSafeInteger(awarded)||awarded<1)throw new InputError('Pontuação de quiz inválida.');
     return {...applyQuizDelta(g,actor,name,awarded,true,now),awarded};
 }
-export function penalizeQuizPoints(g,actor,name,now=Date.now(),round,prior){
-    const stats=g.stats[actor],accuracyExtra=prior?accuracyPenalty(prior.correct,prior.attempts):accuracyPenalty(stats?.correct||0,Math.max(0,(stats?.attempts||0)-1));
+export function penalizeQuizPoints(g,actor,name,now=Date.now(),round,prior,verifiedActor){
+    const stats=g.stats[actor],accuracyExtra=appliedAccuracyPenalty(g,actor,prior?.correct??stats?.correct??0,prior?.attempts??Math.max(0,(stats?.attempts||0)-1),verifiedActor);
     const lost=quizPenalty(round?.difficulty)+accuracyExtra;
     return {...applyQuizDelta(g,actor,name,-lost,false,now),lost,accuracyExtra};
 }
@@ -119,7 +120,7 @@ function advanceChallenge(g,c,now){
     const r=c.round;let summary=`Resposta: ${'ABCD'[r.answer]}) ${r.options[r.answer]}\n💡 ${explanationText(r)}`;
     for(const p of c.players){const answer=r.attempts[p.number];if(answer===undefined)continue;const correct=answer===r.answer;
         recordQuizAttempt(g,p.actor,p.name,r,correct,now);
-        const result=correct?awardQuizPoints(g,p.actor,p.name,now,r):penalizeQuizPoints(g,p.actor,p.name,now,r,r.priorAccuracy?.[p.number]);
+        const result=correct?awardQuizPoints(g,p.actor,p.name,now,r):penalizeQuizPoints(g,p.actor,p.name,now,r,r.priorAccuracy?.[p.number],`${p.number}@s.whatsapp.net`);
         const delta=correct?result.awarded:-result.lost;p.points+=delta;
         if(correct)p.correct=(p.correct||0)+1;
         summary+=`\n${p.name}: ${delta>0?'+':''}${delta} pontos.`;}
