@@ -1,10 +1,11 @@
-import {SUPERADMIN_NUMBERS,QUIZ_ADMIN_NUMBERS} from '../config.js';
+import {SUPERADMIN_NUMBERS} from '../config.js';
+import {isQuizAdminNumber} from './quizAdminStore.js';
 import {messageIdentity,normalizedJid,prepareMessageIdentity} from './messageIdentityService.js';
 import { getGroupMetadata } from './evolutionApi.js';
 export const ownerCommands = new Set(['star', 'clear', 'make', 'zerar', 'resetar', 'pausar', 'continuar', 'retomar', 'bot']);
 export const moderatorCommands = new Set(['ban','desbanir','unban']);
 export const botControlCommands = new Set(['pausar','continuar','retomar','bot']);
-export function isQuizAdmin(message) {return !!messageIdentity(message).phone&&QUIZ_ADMIN_NUMBERS.includes(messageIdentity(message).phone);}
+export function isQuizAdmin(message) {return !!messageIdentity(message).phone&&isQuizAdminNumber(messageIdentity(message).phone);}
 export const canControlGroup=message=>isOwner(message)||isQuizAdmin(message);
 export const groupAdminCommands = new Set(['everyone', 'cron', 'config']);
 export function isOwner(message) {

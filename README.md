@@ -1,3 +1,13 @@
+### Promoção de admins de quiz pelo WhatsApp (06/12/2026)
+
+`!promove @pessoa` e `!rebaixa @pessoa` são exclusivos do superadmin e valem para
+todos os grupos do bot. A lista de admins promovidos fica em
+`src/data/quiz-admins.json` (persistida entre deploys e reinícios) e é somada aos
+admins fixos de `src/config.js`; o cargo promovido concede exatamente os mesmos
+poderes (ban, `!pausar`/`!continuar`, até 50 usos extras por dia e cota de elo
++20 quizzes). Números fixos da configuração não podem ser rebaixados pelo
+comando. `!admin` lista os dois tipos juntos.
+
 ### Novas faixas da penalidade por precisão (06/12/2026)
 
 O acréscimo no erro usa o histórico **anterior** à resposta: 80% ou mais = 0;

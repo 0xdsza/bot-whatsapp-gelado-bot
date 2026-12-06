@@ -20,7 +20,7 @@ export async function blockedUser(message,instance){
     return ban;
 }
 export const banNotice=ban=>ban.identityUnavailable?ban.reason:`🚫 Você está banido de usar o bot em todos os grupos.\nMotivo: ${ban.reason}\n${ban.until?'Até: '+new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',dateStyle:'short',timeStyle:'short'}).format(new Date(ban.until))+' (Brasília).':'Banimento permanente.'}`;
-export const administrativeControls=new Set([...groupControlCommands,'ban','desbanir','unban','star','zerar','resetar']);
+export const administrativeControls=new Set([...groupControlCommands,'ban','desbanir','unban','star','zerar','resetar','promove','rebaixa']);
 const notices=new Map();
 export function shouldNotifyBan(message,now=Date.now()){
     const key=`${message.key.remoteJid}:${messageIdentity(message).phone||messageIdentity(message).jid}`;

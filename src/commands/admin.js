@@ -1,7 +1,7 @@
 import {getGroupMetadata,sendMessage,sendReply} from '../services/evolutionApi.js';
 import {normalizedJid} from '../services/messageIdentityService.js';
 import {quizActorPolicy} from '../services/quizAccessService.js';
-import {QUIZ_ADMIN_NUMBERS} from '../config.js';
+import {isQuizAdminNumber} from '../services/quizAdminStore.js';
 
 export function formatAdminList(data) {
     const group=Array.isArray(data)?data[0]:data;
@@ -14,7 +14,7 @@ export function formatAdminList(data) {
         const phone=jids.find(j=>j.endsWith('@s.whatsapp.net'));
         const jid=phone||jids[0];
         const role=quizActorPolicy(jids);
-        const quiz=!!phone&&QUIZ_ADMIN_NUMBERS.includes(phone.split('@')[0])&&!role.unlimited;
+        const quiz=!!phone&&isQuizAdminNumber(phone.split('@')[0])&&!role.unlimited;
         const previous=unique.get(jid);
         unique.set(jid,{jid,quiz:quiz||previous?.quiz,superadmin:role.unlimited||previous?.superadmin});
     }

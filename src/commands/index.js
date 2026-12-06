@@ -61,6 +61,7 @@ import parimparCommand from './parimpar.js';
 import dueldadoCommand from './dueldado.js';
 import jokenpoCommand from './jokenpo.js';
 import admCommand from './adm.js';
+import promoveCommand from './promove.js';
 import { getCustomCommand } from '../services/customCommandService.js';
 
 export const commands = {
@@ -68,6 +69,7 @@ export const commands = {
     missoes:achievementsCommand,conquistas:achievementsCommand,titulo:achievementsCommand,config:configCommand,
     admin:adminCommand,
     zerar:zerarCommand,resetar:resetarCommand,
+    promove:promoveCommand,rebaixa:promoveCommand,
     usos:quizReportCommand,precisao:quizReportCommand,
     jogosquiz:quizGamesHelpCommand,
     pausar:groupControlCommand,continuar:groupControlCommand,retomar:groupControlCommand,bot:groupControlCommand,desbanir:banCommand,unban:banCommand,

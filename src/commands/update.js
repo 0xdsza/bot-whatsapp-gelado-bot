@@ -1,6 +1,15 @@
 import {sendReply} from '../services/evolutionApi.js';
 export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 
+🎓 *NOVO: !promove @pessoa / !rebaixa @pessoa*
+• Só o superadmin promove ou rebaixa admins de quiz, direto no grupo.
+• O cargo vale para todos os grupos: ban, !pausar/!continuar, 50 usos extras por dia e elo +20.
+• !admin mostra os admins promovidos junto com os fixos.
+
+🎲 *ROTAÇÃO DOS TEMAS CORRIGIDA*
+• O tema agora é sorteado pelo menos tempo desde o último uso, não pelo tamanho do acervo.
+• Temas grandes não dominam mais a fila; os 25 temas giram com muito menos repetição.
+
 📖 *NOVO TEMA: BÍBLIA — 200 PERGUNTAS*
 • 100 do Antigo Testamento e 100 do Novo, com explicações e referências de livro, capítulo e versículo.
 • 60 fáceis, 120 médias e 20 difíceis.
