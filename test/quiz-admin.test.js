@@ -22,14 +22,15 @@ const now=Date.parse('2026-12-04T15:00:00Z');
 const m=(phone=admin,group='admin@g.us',id=crypto.randomUUID())=>({key:{remoteJid:group,participant:phone.includes('@')?phone:phone+'@s.whatsapp.net',id},pushName:'Teste'});
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 
-test('admin ganha cota do elo +20 e não ultrapassa com presentes ou jogos',async()=>{
+test('admin ganha cota do elo +20 e pode usar extras além da cota diária',async()=>{
     const message=m(admin,'quota@g.us');
     assert.equal((await learningProfile(message,now)).quizDailyLimit,25);
     for(let i=0;i<25;i++){await service.startQuiz(message,now+i);await service.stopQuiz(message.key.remoteJid);}
     await assert.rejects(service.startQuiz(message,now+30),/25 de 25/);
     await service.grantQuizUses(message.key.remoteJid,[admin+'@s.whatsapp.net'],100,now);
-    await assert.rejects(service.startQuiz(message,now+31),/25 de 25/);
-    assert.equal((await learningProfile(message,now)).quizRemaining,0);
+    assert.equal((await learningProfile(message,now)).quizRemaining,100);
+    await service.startQuiz(message,now+31);await service.stopQuiz(message.key.remoteJid);
+    assert.equal((await learningProfile(message,now)).quizRemaining,99);
     assert.equal((await learningProfile(message,now+86400000)).quizRemaining,25);
     await communityStore.update(s=>{const g=groupState(s,'elo-admin@g.us');g.scores[admin+'@s.whatsapp.net']={points:151,wins:1,name:'Admin'};});
     const elo=await learningProfile(m(admin,'elo-admin@g.us'),now);assert.equal(elo.quizDailyLimit,elo.elo.dailyLimit+20);

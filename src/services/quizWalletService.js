@@ -59,7 +59,7 @@ export function quizWallet(g,actor,now=Date.now()){
     const expired=donation&&donation.expiresAt<=now?Math.min(rawExtras,donation.amount):0;
     const extras=rawExtras-expired,donated=donation&&donation.expiresAt>now?Math.min(extras,donation.amount):0;
     const normal=Math.max(0,dailyLimit-used+donationOpenings-spent);
-    const available=unlimited?Infinity:bonus?Math.min(normal+extras,Math.max(0,dailyLimit-used)):normal+extras;
+    const available=unlimited?Infinity:normal+extras;
     return {key,elo,used,spent,normal,extras,donated,donationExpiresAt:donated?donation.expiresAt:null,dailyExpiresAt:quizDailyDeadline(now),available,unlimited,bonus,dailyLimit};
 }
 export function bindMessageQuizWallet(g,message,now=Date.now()) {

@@ -62,6 +62,7 @@ export const updateNotes=`📢 *Notas da atualização • 08/12/2026*
 • Recebeu uma doação? Abra uma pergunta em até 10 minutos.
 • Os doados são usados primeiro. Cada nova pergunta aberta com um deles renova os 10 minutos dos doados restantes.
 • Passou 10 minutos sem esse uso? Todo o saldo doado restante expira. A validade também termina à meia-noite de Brasília.
+• Admins de quiz também podem usar os usos recebidos depois de atingir a cota diária.
 • Responder uma pergunta, consultar saldo ou tentar abrir uma rodada que já existe não renova o prazo.
 • Exemplo: recebeu 10 às 14h; usou 1 às 14h08; os 9 restantes vencem às 14h18, se não usar de novo.
 • !perfil e !usos mostram quanto falta, em minutos e segundos. Doações antigas em grupos sem histórico de jogos também entram nos 10 minutos. Prêmios de jogos mantêm a validade diária.
