@@ -27,7 +27,7 @@ const profileCommand = async (message, instance, args = [], commandName) => {
         ]:['📜 Rank anterior: ainda não registrado neste grupo'];
         const name=String(message.pushName||'Participante').replace(/[\r\n*_~`]/g,'').slice(0,60);
         const details=[quizOnly?`🧠 *Perfil do quiz • ${name}*`:`🏆 *Quiz neste grupo*`,
-            `🎖️ Elo: *${elo.label}* • ${elo.points} pts • Posição: ${learning.position?learning.position+'º':'—'}`,
+            `🎖️ Elo: *${elo.label}* • ${elo.points} pts • Posição: ${learning.position!==null&&learning.position!==undefined?learning.position+'º':'—'}`,
             elo.next?`📈 Faltam ${elo.toNext} pts para ${elo.next} (divisão: ${elo.min}–${elo.max})`:'👑 Elo máximo alcançado',
             ...previousLines,
             learning.quizUnlimited?`👑 Superadmin: quiz ilimitado • ${learning.quizzesToday} aberturas hoje`:`🎯 Quizzes hoje: ${learning.quizzesToday}/${learning.quizDailyLimit}${learning.quizBonus?' (+20 do admin)':''} • restam ${left}${learning.quizExtras?` (${learning.quizExtras} extras)`:""} (renova à meia-noite)`,

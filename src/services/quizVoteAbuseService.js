@@ -1,5 +1,5 @@
 import {communityStore} from './communityStore.js';
-import {recordQuizPollVote} from './imageRankService.js';
+import {recordQuizPollVote,recordCommandAttempt} from './imageRankService.js';
 import {isOwner} from './permissions.js';
 import {messageIdentity,prepareMessageIdentity} from './messageIdentityService.js';
 
@@ -16,4 +16,11 @@ export async function observeQuizVote(message,instance,letter,now=Date.now()){
     try{identity=await prepareMessageIdentity(message,instance,{enrich:true});}catch{}
     if(isOwner(message)||!identity.phone)return null;
     return recordQuizPollVote({group,pollId,phone:identity.phone,aliases:identity.aliases,letter,eventId:message.key.id,now});
+}
+
+export async function observeCommandAttempt(message,instance,now=Date.now()){
+    let identity=messageIdentity(message);
+    try{identity=await prepareMessageIdentity(message,instance,{enrich:true});}catch{}
+    if(isOwner(message)||!identity.phone)return null;
+    return recordCommandAttempt({group:message.key?.remoteJid,phone:identity.phone,aliases:identity.aliases,eventId:message.key?.id,now});
 }

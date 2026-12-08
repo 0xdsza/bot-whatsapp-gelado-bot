@@ -67,9 +67,9 @@ consultar um histórico permanente por pergunta **dentro de cada grupo**:
 2. Quando todas as elegíveis já foram usadas, as de abertura mais antiga.
 3. Empates mantêm sorteio e variedade de temas quando há alternativas equivalentes.
 
-A prioridade de inéditas e antiguidade vem antes da variedade: se só restarem
-inéditas de um tema, esse tema pode continuar saindo, em vez de repetir outra
-pergunta apenas para variar. Filtros explícitos continuam sendo respeitados.
+Sem filtro de tema, primeiro é escolhido o tema há mais tempo sem aparecer,
+inclusive temas que já esgotaram suas inéditas. Dentro dele, priorizam-se
+inéditas e depois as mais antigas. Filtros explícitos continuam sendo respeitados.
 Trocar filtro, esgotar um tema ou reiniciar o serviço não apaga esse histórico.
 Revisões pessoais continuam repetindo intencionalmente questões erradas.
 
@@ -624,7 +624,7 @@ Consulte [critérios, distribuição e referências](docs/quiz-v11-references.md
 ### Proteção contra trocas excessivas de voto
 
 Na mesma enquete aberta do quiz, o primeiro voto estabelece a opção inicial.
-A quinta mudança para outra alternativa gera ban global do bot por 20 minutos,
+A quarta mudança para outra alternativa gera ban global do bot por 5 minutos,
 com liberação automática. Repetições da mesma opção, IDs duplicados, opções inválidas,
 votos sem alternativa legível, enquetes encerradas ou desconhecidas e o menu
 “Nova pergunta / i miss u” não entram na contagem. A regra inclui perguntas da
@@ -714,3 +714,10 @@ A inclusão preserva IDs, níveis e explicações das 1.860 perguntas anteriores
 pontos, rank anterior e histórico de rotação. As novas perguntas entram na mesma
 prioridade de inéditas por grupo. O filtro salvo vale para as próximas rodadas;
 uma rodada já aberta continua com a pergunta que recebeu ao ser criada.
+
+### Proteção contra spam e identificação da pergunta (08/12/2026)
+
+Quatro tentativas de comando em dez segundos no mesmo grupo geram bloqueio global
+por cinco minutos. Tentativas negadas pelo intervalo também contam; IDs duplicados
+não contam. Admins de quiz estão sujeitos à regra; o superadmin é isento.
+O título das perguntas mostra tema e dificuldade, inclusive na Estrela.

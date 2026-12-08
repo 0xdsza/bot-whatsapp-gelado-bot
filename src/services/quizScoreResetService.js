@@ -16,7 +16,7 @@ export async function resetGroupQuizScores(message,instance,now=Date.now()){
         if(Object.hasOwn(g.quizScoreResetReceipts,id))return {...g.quizScoreResetReceipts[id],alreadyDone:true};
         closeSeasons(g,now);
         const month=monthKey(now),season=g.seasons[month];
-        const ranking=snapshotQuizRanking(g.scores);
+        const ranking=snapshotQuizRanking(g.scores,g);
         const seasonPlayers=Object.keys(season?.scores||{}).length;
         // Precisão é zerada junto com os pontos e fica arquivada no mesmo registro.
         const accuracy=Object.fromEntries(Object.entries(g.stats||{}).filter(([,s])=>(s.attempts||0)>0).map(([actor,s])=>[actor,{name:s.name,attempts:s.attempts||0,correct:s.correct||0}]));

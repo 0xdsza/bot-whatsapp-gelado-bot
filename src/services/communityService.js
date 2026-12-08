@@ -1,3 +1,5 @@
+import {rankedQuizScores} from './quizScoreHistory.js';
+import {pinnedQuizRank,presentedQuizRanking,quizScoreActor} from './quizPinnedRank.js';
 import {ensureQuizQuestionHistory,recordQuizQuestionAsked} from './quizRotationService.js';
 import {sendQuizNextMenu} from './quizNextMenuService.js';
 import {quizWallet,bindQuizWallet,bindMessageQuizWallet,consumeDonatedQuiz,expireQuizDonations,quizDonationDeadline,migrateLegacyQuizDonations} from './quizWalletService.js';
@@ -128,7 +130,7 @@ export async function grantQuizUses(group,actors,amount,now=Date.now(),{grantor,
 }
 export const quizPollOptions=round=>round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`.slice(0,100));
 export const quizPollName=round=>round?.timed?'⏳ 6s após o primeiro voto • Só o primeiro voto conta':'🗳️ Escolha sua resposta';
-export const formatPollIntro=round=>`🧠 ${round.text}`;
+export const formatPollIntro=round=>`🧠 *${round.category} • ${round.difficulty}*\n\n${round.text}`;
 // Liga a enquete enviada à rodada; só vale se a mesma rodada ainda estiver aberta.
 export async function attachQuizPoll(group,roundId,pollId,options){
     if((await store.read()).groups[group]?.round?.timed)return activateTimedQuiz(group,roundId,{id:pollId,options});
@@ -166,7 +168,7 @@ export async function quizPollVote(group,update,now=Date.now()){
 export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
     const answer=String(letter).toUpperCase();if(!/^[ABCD]$/.test(answer))throw new InputError('Responda com !quiz A, B, C ou D.');
     return store.update(s=>{
-        const g=groupState(s,message.key.remoteJid);const round=g.round;const actor=messageActor(message);
+        const g=groupState(s,message.key.remoteJid);const round=g.round;const actor=quizScoreActor(g,messageActor(message));
         if(!round||round.status!=='open')throw new InputError('Não há pergunta aberta. Envie !quiz para começar.');
         if(!round.timed&&round.expiresAt<=now)throw new InputError('O tempo dessa pergunta acabou. Envie !quiz para iniciar outra.');
         if(pollId&&round.poll?.id!==pollId)throw new InputError('Essa enquete não é a pergunta aberta. Vote na enquete mais recente.');
@@ -182,7 +184,11 @@ export async function answerQuiz(message,letter,now=Date.now(),{pollId}={}){
         return {correct:true,star:!!round.star,stars:g.stats[actor].stars||0,elo:elo.label,promoted:elo.label!==before.label?elo.label:null,name:score.name,points:score.points,awarded:score.awarded,answer:round.options[round.answer],explanation:explanationText(round)};
     });
 }
-export async function quizRanking(group){return Object.values((await store.read()).groups[group]?.scores||{}).map(s=>({...s,points:Math.max(0,s.points),elo:eloFor(s.points).label})).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);}
+export async function quizRanking(group){
+    const g=(await store.read()).groups[group]||{};
+    if(!pinnedQuizRank(g))return Object.values(g.scores||{}).map(s=>({...s,points:Math.max(0,s.points),elo:eloFor(s.points).label})).sort((a,b)=>b.points-a.points||b.wins-a.wins||a.name.localeCompare(b.name)).slice(0,10);
+    return presentedQuizRanking(g,rankedQuizScores(g.scores)).slice(0,11).map(({actor,...score})=>({...score,points:Math.max(0,score.points),elo:eloFor(score.points).label}));
+}
 export async function stopQuiz(group){return store.update(s=>{const r=groupState(s,group).round;if(!r||r.status!=='open')throw new InputError('Não há rodada aberta.');r.status='cancelled';});}
 export async function runCommunityTimers({now=Date.now(),send=sendMessage}={}){
     let snapshot=await store.read();

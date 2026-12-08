@@ -112,7 +112,7 @@ test('quem inicia quiz pode responder imediatamente sem esbarrar no intervalo',a
     const make=text=>({key:{id:crypto.randomUUID(),remoteJid:group,fromMe:true,participant:'111@s.whatsapp.net'},message:{conversation:text}});
     await processMessage(make('!quiz'),'general');
     const data=JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8'));
-    assert.equal(messages.at(-2).text,`🧠 ${data.groups[group].round.text}`);
+    assert.equal(messages.at(-2).text,(await import('../src/services/communityService.js')).formatPollIntro(data.groups[group].round));
     await processMessage(make('!quiz '+'ABCD'[data.groups[group].round.answer]),'general');
     const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8')).groups[group].round.expiresAt+1});
     assert.match(messages.at(-2).text,/QUEM ACERTOU/);
@@ -124,7 +124,7 @@ test('comandos de estudo, temporada, perfil e álbum são acessíveis pelo dispa
     assert.match(await run('quiz temas'),/calculo/);
     await run('quiz tema calculo intermediario');
     let g=JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8')).groups[group];
-    assert.equal(g.round.category,'Introdução ao cálculo');assert.equal(messages.at(-2).text,`🧠 ${g.round.text}`);
+    assert.equal(g.round.category,'Introdução ao cálculo');assert.equal(messages.at(-2).text,(await import('../src/services/communityService.js')).formatPollIntro(g.round));
     await run('quiz '+'ABCD'[(g.round.answer+1)%4]);
     const {runCommunityTimers}=await import('../src/services/communityService.js');await runCommunityTimers({now:JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'community.json'),'utf8')).groups[group].round.expiresAt+1});
     assert.match(await run('revisao'),/Revisão individual/);

@@ -50,7 +50,7 @@ export async function queueStar(group,by,now=Date.now()){
 export async function saveStarPicker(picker){return store.update(s=>{s.starPicker=picker;return picker;});}
 export async function starPicker(now=Date.now()){const picker=(await store.read()).starPicker;return picker&&picker.createdAt+PICKER_TTL>now?picker:null;}
 
-export const starIntro=round=>`🌠 *ESTRELA DA SORTE!* ⭐\n\n${round.text}\n\n💫 Primeiro acerto: +${quizPoints(round.difficulty)*STAR_MULTIPLIER} pontos (dobro!)`;
+export const starIntro=round=>`🌠 *ESTRELA DA SORTE!* ⭐\n*${round.category} • ${round.difficulty}*\n\n${round.text}\n\n💫 Primeiro acerto: +${quizPoints(round.difficulty)*STAR_MULTIPLIER} pontos (dobro!)`;
 const starText=round=>`${starIntro(round)}\n\n${round.options.map((v,i)=>`${'ABCD'[i]}) ${v}`).join('\n')}\n\nResponda com *!quiz A*, B, C ou D.`;
 export const starExpiredText=round=>`💨 *A Estrela da Sorte se apagou...*\nNinguém acertou a tempo.\nResposta: ${'ABCD'[round.answer]}) ${round.options[round.answer]}\n💡 ${explanationText(round)}`;
 

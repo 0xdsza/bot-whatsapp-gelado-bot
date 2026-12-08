@@ -1,10 +1,11 @@
+import {pinnedQuizRank,isPinnedQuizActor,presentedQuizRanking,quizScoreActor} from './quizPinnedRank.js';
 import {rankedQuizScores as sorted,previousQuizRank} from './quizScoreHistory.js';
 import {messageIdentity} from './messageIdentityService.js';
 import {appliedAccuracyPenalty} from './quizAccuracyPolicy.js';
 import {ensureQuizQuestionHistory,recordQuizQuestionAsked,rotationPriorityPool} from './quizRotationService.js';
 import {quizWallet,bindMessageQuizWallet} from './quizWalletService.js';
 import {recordAchievement} from './achievementService.js';
-import {quizDifficulty,quizPoints,quizPenalty} from './quizScoring.js';
+import {quizDifficulty,quizPoints,quizPenalty,eloFor} from './quizScoring.js';
 import {randomInt,randomUUID} from 'node:crypto';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
 import {quizQuestions} from '../content/quizQuestions.js';
@@ -49,21 +50,19 @@ function pickByLevel(pool,pick){
 export function selectLearningQuestion(recent=[],lastCategory,filter={},pick=randomInt,excluded=[],themeRun,history){
     const all=questionPool(filter).filter(q=>!excluded.includes(q.id));if(!all.length)throw new InputError('Não há perguntas para esse filtro.');
     const seen=q=>history?(history[q.id]?.legacySeen||Number.isFinite(history[q.id]?.lastAskedAt)):recent.includes(q.id);
-    const unseen=all.filter(q=>!seen(q)),base=unseen.length?unseen:all;
-    let topics=[...new Set(base.map(q=>q.category))];
+    let topics=[...new Set(all.map(q=>q.category))];
     if(!filter.category&&themeRun?.count>=2){
         const others=topics.filter(c=>c!==themeRun.category);
         const fallback=history?[]:[...new Set(all.map(q=>q.category))].filter(c=>c!==themeRun.category);
         if(others.length||fallback.length)topics=others.length?others:fallback;
     }
     const notLast=topics.filter(c=>c!==lastCategory);if(notLast.length)topics=notLast;
-    // Rotação de temas: o menos utilizado há mais tempo pesa mais no sorteio, sem depender do tamanho do acervo.
+    // Rodízio estrito: tema há mais tempo sem aparecer; sorteio apenas entre empates.
     const lastUse=category=>{let newest=-Infinity;for(const q of all)if(q.category===category&&Number.isFinite(history?.[q.id]?.lastAskedAt))newest=Math.max(newest,history[q.id].lastAskedAt);return newest;};
     const age=Object.fromEntries(topics.map(c=>[c,lastUse(c)]));
-    const weight=c=>topics.filter(other=>age[other]>age[c]).length+1;
-    const total=topics.reduce((sum,c)=>sum+weight(c),0);
-    let ticket=pick(total),category=topics[0];
-    for(const c of topics){const w=weight(c);if(ticket<w){category=c;break;}ticket-=w;}
+    const oldest=Math.min(...topics.map(c=>age[c]));
+    const oldestTopics=topics.filter(c=>age[c]===oldest);
+    const category=oldestTopics[pick(oldestTopics.length)];
     const themePool=all.filter(q=>q.category===category),themeUnseen=themePool.filter(q=>!seen(q));
     const pool=history?rotationPriorityPool(themePool,history):(themeUnseen.length?themeUnseen:themePool);
     return pickByLevel(pool,pick);
@@ -80,6 +79,7 @@ export function closeSeasons(g,now=Date.now()){
     for(const [key,season]of Object.entries(g.seasons))if(key<current&&!season.closedAt){season.closedAt=now;season.winners=sorted(season.scores).slice(0,3).map((s,i)=>({actor:s.actor,name:s.name,points:s.points,medal:['🥇','🥈','🥉'][i]}));}
 }
 export function recordQuizAttempt(g,actor,name,round,correct,now=Date.now()){
+    actor=quizScoreActor(g,actor);
     recordAchievement(g,actor,{id:round.id,type:'quiz',correct,now});
     const stats=g.stats[actor] ||= {name,attempts:0,correct:0,byTheme:{},since:now,challengeWins:0,challengePlayed:0};
     stats.name=name;stats.attempts++;stats.correct+=Number(correct);stats.byTheme ||= {};
@@ -89,6 +89,7 @@ export function recordQuizAttempt(g,actor,name,round,correct,now=Date.now()){
     if(correct)review.wrongIds=review.wrongIds.filter(id=>id!==round.questionId);
 }
 function applyQuizDelta(g,actor,name,delta,correct,now){
+    actor=quizScoreActor(g,actor);
     closeSeasons(g,now);
     const score=g.scores[actor] ||= {name,points:0,wins:0};score.name=name;score.points=Math.max(0,score.points+delta);score.wins+=Number(correct);
     const season=g.seasons[monthKey(now)] ||= {scores:{},startedAt:now};
@@ -101,6 +102,7 @@ export function awardQuizPoints(g,actor,name,now=Date.now(),round,amount){
     return {...applyQuizDelta(g,actor,name,awarded,true,now),awarded};
 }
 export function penalizeQuizPoints(g,actor,name,now=Date.now(),round,prior,verifiedActor){
+    actor=quizScoreActor(g,actor);
     const stats=g.stats[actor],accuracyExtra=appliedAccuracyPenalty(g,actor,prior?.correct??stats?.correct??0,prior?.attempts??Math.max(0,(stats?.attempts||0)-1),verifiedActor);
     const lost=quizPenalty(round?.difficulty)+accuracyExtra;
     return {...applyQuizDelta(g,actor,name,-lost,false,now),lost,accuracyExtra};
@@ -114,15 +116,17 @@ export async function seasonHistory(group,now=Date.now()){
 }
 export const brazilDay=(now=Date.now())=>new Intl.DateTimeFormat('en-CA',{timeZone:'America/Sao_Paulo',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date(now));
 export async function learningProfile(message,now=Date.now()){
-    return store.update(s=>{const g=groupState(s,message.key.remoteJid);closeSeasons(g,now);const actor=messageActor(message);const stats=g.stats[actor];const ranking=sorted(g.scores);const position=ranking.findIndex(x=>x.actor===actor);
+    return store.update(s=>{const g=groupState(s,message.key.remoteJid);closeSeasons(g,now);const actor=messageActor(message),identity=messageIdentity(message);
+        const actors=[actor,identity.jid,identity.phone?identity.phone+'@s.whatsapp.net':null,...(identity.enriched&&identity.matched?identity.jids||[]:[])];
+        const rankActor=isPinnedQuizActor(g,actors)?pinnedQuizRank(g).actor:actor;
+        const stats=g.stats[rankActor];const ranking=presentedQuizRanking(g,sorted(g.scores));const ranked=ranking.find(x=>x.actor===rankActor);const position=ranked?.position??null;
         if(g.quizDaily?.date!==brazilDay(now))g.quizDaily={date:brazilDay(now),counts:{}};
         bindMessageQuizWallet(g,message,now);
-        const score=g.scores[actor]||{points:0,wins:0};const wallet=quizWallet(g,actor,now);const daily=wallet.used;
+        const score=g.scores[rankActor]||{points:0,wins:0};const wallet=quizWallet(g,actor,now);const daily=wallet.used;
         const grants=s.quizGrants?.date===brazilDay(now)?s.quizGrants.actors[wallet.key.split('@')[0]]:null;
         const quizGrantRemaining=wallet.bonus?Math.max(0,50-(grants?.used??(grants?.count||0)*5)):null;
-        const identity=messageIdentity(message);
-        const previousRank=previousQuizRank(g,[actor,identity.jid,identity.phone?identity.phone+'@s.whatsapp.net':null,...(identity.enriched&&identity.matched?identity.jids||[]:[])]);
-        return {score,previousRank,elo:wallet.elo,quizUnlimited:wallet.unlimited,quizDailyLimit:wallet.dailyLimit,quizBonus:wallet.bonus,quizGrantRemaining,quizzesToday:daily,quizExtras:wallet.extras,quizDonated:wallet.donated,quizDonationExpiresAt:wallet.donationExpiresAt,quizOtherExtras:wallet.extras-wallet.donated,quizDailyExpiresAt:wallet.dailyExpiresAt,quizSnapshotAt:now,quizRemaining:wallet.available,quizGameSpent:wallet.spent,position:position<0?null:position+1,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[actor]?.wrongIds.length||0};});
+        const previousRank=previousQuizRank(g,actors);
+        return {score,previousRank,elo:isPinnedQuizActor(g,actors)?eloFor(score.points):wallet.elo,quizUnlimited:wallet.unlimited,quizDailyLimit:wallet.dailyLimit,quizBonus:wallet.bonus,quizGrantRemaining,quizzesToday:daily,quizExtras:wallet.extras,quizDonated:wallet.donated,quizDonationExpiresAt:wallet.donationExpiresAt,quizOtherExtras:wallet.extras-wallet.donated,quizDailyExpiresAt:wallet.dailyExpiresAt,quizSnapshotAt:now,quizRemaining:wallet.available,quizGameSpent:wallet.spent,position,stats:stats||null,medals:Object.entries(g.seasons).flatMap(([month,v])=>(v.winners||[]).filter(w=>w.actor===actor).map(w=>({month,...w}))),reviewCount:g.reviews[rankActor]?.wrongIds.length||0};});
 }
 export async function startReview(message,now=Date.now()){
     return store.update(s=>{const g=groupState(s,message.key.remoteJid),actor=messageActor(message);const review=g.reviews[actor] ||= {wrongIds:[],recent:[],round:null};
@@ -157,7 +161,7 @@ function advanceChallenge(g,c,now){
         if(correct)p.correct=(p.correct||0)+1;
         summary+=`\n${p.name}: ${delta>0?'+':''}${delta} pontos.`;}
     if(c.index===4){c.status='finished';c.finishedAt=now;const [a,b]=c.players;const winner=a.points===b.points?null:a.points>b.points?a:b;
-        for(const p of c.players){const stats=g.stats[p.actor] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
+        for(const p of c.players){const stats=g.stats[quizScoreActor(g,p.actor)] ||= {name:p.name,attempts:0,correct:0,byTheme:{},since:now};stats.challengePlayed=(stats.challengePlayed||0)+1;if(winner===p)stats.challengeWins=(stats.challengeWins||0)+1;}
         return summary+`\n\n🏁 *Resultado final*\n${c.players.map(p=>`${p.name}: ${p.points} pontos (${p.correct||0}/5 acertos)`).join('\n')}\n${winner?'🏆 Vencedor(a): '+winner.name:'🤝 Empate!'}\nAcertos: fácil +${quizPoints('Fácil')}, médio +${quizPoints('Médio')}, difícil +${quizPoints('Difícil')}. Erros: fácil −${quizPenalty('Fácil')}, médio −${quizPenalty('Médio')}, difícil −${quizPenalty('Difícil')}. Os mesmos valores entram no elo do quiz e na temporada.`;
     }
     c.index++;c.round=buildQuestion(quizQuestions.find(q=>q.id===c.questionIds[c.index]),now);recordQuizQuestionAsked(g,c.round.questionId,now,'challenge');
@@ -189,7 +193,7 @@ export async function answerChallenge(message,letter,now=Date.now()){
         if(!c.players.some(p=>p.number===number))throw new InputError('Só os dois participantes podem responder.');
         if(c.round.expiresAt<=now)throw new InputError('O tempo desta pergunta acabou. Aguarde a próxima.');
         if(Object.hasOwn(c.round.attempts,number))throw new InputError('Sua resposta já foi registrada.');
-        const actor=c.players.find(p=>p.number===number).actor,stats=g.stats[actor];
+        const actor=c.players.find(p=>p.number===number).actor,stats=g.stats[quizScoreActor(g,actor)];
         c.round.priorAccuracy ||= {};c.round.priorAccuracy[number]={correct:stats?.correct||0,attempts:stats?.attempts||0};
         c.round.attempts[number]='ABCD'.indexOf(letter.toUpperCase());
         return Object.keys(c.round.attempts).length===2?advanceChallenge(g,c,now):'✅ Resposta registrada. Aguarde a outra pessoa responder ou o tempo acabar.';});

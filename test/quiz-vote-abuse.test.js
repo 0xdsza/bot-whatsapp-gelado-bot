@@ -23,20 +23,20 @@ const round=async group=>(await communityStore.read()).groups[group].round;
 const db=async()=>JSON.parse(await fs.readFile(path.join(process.env.BOT_DATA_DIR,'imageRank.json'),'utf8'));
 test.after(async()=>{mock.restoreAll();await fs.rm(process.env.BOT_DATA_DIR,{recursive:true,force:true});});
 
-test('quinta troca gera ban de exatamente 20 minutos; duplicação e opção repetida não contam',async()=>{
+test('quarta troca gera ban de exatamente 5 minutos; duplicação e opção repetida não contam',async()=>{
  const group='abuse@g.us',options=await open(group,'ABUSE');
  await vote(group,'ABUSE',[options[0]]);const first=(await round(group)).responses[0];
  await vote(group,'ABUSE',[options[0]]);assert.equal((await db()).quizPollVotes[group].actors['5511999900001'].changes,0);
  await vote(group,'ABUSE',[options[1]],undefined,'CHANGE-1');
  await vote(group,'ABUSE',[options[0]],undefined,'CHANGE-1'); // mesma mensagem, conteúdo divergente: é duplicada
  assert.equal((await db()).quizPollVotes[group].actors['5511999900001'].changes,1);
- for(let i=2;i<=4;i++)await vote(group,'ABUSE',[options[i%2]],i%2?'990001@lid':undefined);
+ for(let i=2;i<=3;i++)await vote(group,'ABUSE',[options[i%2]],i%2?'990001@lid':undefined);
  assert.equal(await checkBan('5511999900001'),null);
- const before=Date.now();await vote(group,'ABUSE',[options[1]],'990001@lid');const after=Date.now();
+ const before=Date.now();await vote(group,'ABUSE',[options[0]],'990001@lid');const after=Date.now();
  const ban=await checkBan(['5511999900001','990001']);assert.ok(ban);assert.ok(ban.until>=before+QUIZ_VOTE_BAN_MS&&ban.until<=after+QUIZ_VOTE_BAN_MS);
- assert.match(sent.at(-1).text,/banido.*todos os grupos/);assert.match(sent.at(-1).text,/5 alterações/);
+ assert.match(sent.at(-1).text,/banido.*todos os grupos/);assert.match(sent.at(-1).text,/4 alterações/);
  const current=await round(group);assert.equal(current.responses.length,1);assert.deepEqual(current.responses[0],first);assert.deepEqual(current.attempts,{[first.key]:'A'});
- const persisted=await db();assert.equal(persisted.quizPollVotes[group].actors['5511999900001'].changes,5);
+ const persisted=await db();assert.equal(persisted.quizPollVotes[group].actors['5511999900001'].changes,4);
  const restart=spawnSync(process.execPath,['--input-type=module','-e',"import {checkBan} from './src/services/imageRankService.js';console.log(JSON.stringify(await checkBan('990001')));"],{env:process.env,encoding:'utf8'});
  assert.equal(restart.status,0,restart.stderr);assert.equal(JSON.parse(restart.stdout.trim()).until,ban.until);
  await processMessage({key:key('other@g.us'),message:{conversation:'!ping'}},'general');assert.match(sent.at(-1).text,/banido/);
@@ -60,6 +60,7 @@ test('nova enquete reinicia contador; progresso parcial resiste a reinício e ex
  assert.equal((await db()).quizPollVotes[group].actors[phone].changes,3);
  const restart=spawnSync(process.execPath,['--input-type=module','-e',`import {recordQuizPollVote} from './src/services/imageRankService.js';console.log(JSON.stringify(await recordQuizPollVote({group:'${group}',pollId:'ONE',phone:'${phone}',letter:'A',eventId:'RESTART',now:${now}})));`],{env:process.env,encoding:'utf8'});
  assert.equal(restart.status,0,restart.stderr);assert.equal((await db()).quizPollVotes[group].actors[phone].changes,4);
+ await unbanUser(phone);
  await recordQuizPollVote({group,pollId:'TWO',phone,letter:'A',eventId:'NEW',now});assert.equal((await db()).quizPollVotes[group].actors[phone].changes,0);
  const old=now-QUIZ_VOTE_BAN_MS-1000;
  for(let i=0;i<6;i++)await recordQuizPollVote({group,pollId:'EXPIRED',phone,letter:i%2?'B':'A',eventId:'E'+i,now:old});
@@ -84,4 +85,15 @@ test('contador é separado por pessoa e grupo; quiz desativado não pune votos',
  const {updateGroup,rememberGroup}=await import('../src/services/operationsService.js');await rememberGroup(group);await updateGroup(group,{enabled:true,disabledCommands:['quiz']});
  for(let i=0;i<7;i++)await vote(group,'DISABLED',[options[i%2]]);
  assert.equal((await db()).quizPollVotes[group],undefined);assert.equal(await checkBan('5511999900001'),null);
+});
+test('quatro comandos incluem tentativas negadas e admins de quiz; superadmin fica isento',async()=>{
+ const {promoteQuizAdmin}=await import('../src/services/quizAdminStore.js');
+ const phone='5511999900001',group='command-burst@g.us';promoteQuizAdmin(phone);
+ const command=id=>processMessage({key:key(group,phone+'@s.whatsapp.net',id),message:{conversation:'!ping'}},'general');
+ await command('C1');await command('C2');await command('C2');await command('C3');
+ assert.equal(await checkBan(phone),null);
+ await command('C4');const ban=await checkBan(phone);assert.ok(ban);assert.match(ban.reason,/4 tentativas/);
+ await unbanUser(phone,['990001']);
+ for(let i=0;i<6;i++)await processMessage({key:key(group,'990000@lid','OWNER'+i),message:{conversation:'!ping'}},'general');
+ assert.equal(await checkBan('5511999900000'),null);
 });

@@ -70,7 +70,7 @@ export const quizCommand=safe(async(message,instance,args)=>{
         await sendMessage(instance,message.key.remoteJid,`✅ @${target.phone} recebeu ${Number(args[2])} usos extras de !quiz.\nSaldo extra: ${remaining}.\n⏳ Use um quiz doado em até 10 minutos e continue usando ao menos um a cada 10 minutos. Sem uso nesse prazo, todos os doados restantes expiram.\nOs doados são usados primeiro; também expiram à meia-noite neste grupo.`,[`${target.phone}@s.whatsapp.net`]);return;
     }
     if(action==='ranking'){
-        const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${i+1}. ${s.name} — ${s.elo} • ${s.points} pts (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
+        const list=await quizRanking(message.key.remoteJid);await reply(message,instance,list.length?'🏆 *Ranking do quiz deste grupo*\n\n'+list.map((s,i)=>`${s.position===0?'👑 0':s.position??i+1}. ${s.name} — ${s.elo} • ${s.points} pts (${s.wins} acertos)`).join('\n'):'O ranking deste grupo ainda está vazio. Comece com !quiz.');return;
     }
     if(action==='resultado'){
         const result=(await communityStore.read()).groups[message.key.remoteJid]?.lastQuizResult;

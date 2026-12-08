@@ -9,6 +9,7 @@ const sendPoll=async(instance,group,name,values,options)=>{if(pollFails)throw Er
 const sendButtons=async(instance,group,name,buttons)=>{const id='BUTTON-'+polls.length;polls.push({group,name,buttons,values:buttons.map(b=>b.displayText),id,kind:'button'});order.push('buttons');return {key:{id}};};
 mock.module('../src/services/evolutionApi.js',{namedExports:{sendReply:reply,sendMessage,sendImage:reply,sendPoll,sendButtons,sendSticker:reply,downloadMedia:async()=>({}),fetchGroups:async()=>[],getGroupMetadata:async()=>({participants:[{jid:owner+'@s.whatsapp.net',lid:'900001@lid'},{jid:'444@s.whatsapp.net',lid:'900004@lid'}]})}});
 const {processMessage}=await import('../src/index.js');
+const community=await import('../src/services/communityService.js');
 const {communityStore}=await import('../src/services/communityStore.js');
 const cards=await import('../src/services/imageRankService.js');
 const key=(user,group)=>({remoteJid:group,participant:user+'@s.whatsapp.net',fromMe:false,id:crypto.randomUUID()});
@@ -22,7 +23,7 @@ test('!quiz envia enquete ligada à rodada e votos respondem como !quiz A',async
     const group='poll@g.us';await run('!quiz','111',group);
     const poll=polls.at(-1);const r=await round(group);
     assert.deepEqual(poll.options,{hideParticipantName:true,messageVersion:6});assert.equal(poll.group,group);assert.equal(poll.values.length,4);assert.match(poll.values[0],/^A\) /);assert.match(poll.name,/6s após o primeiro voto/);
-    assert.equal(sent.at(-1).text,`🧠 ${r.text}`);
+    assert.equal(sent.at(-1).text,community.formatPollIntro(r));
     assert.ok(poll.at-sent.at(-1).at>=2990,'enquete espera 3 segundos após a pergunta');
     assert.deepEqual(r.poll,{id:poll.id,options:poll.values});
     assert.deepEqual(order.slice(-2),['direct','poll'],'texto direto chega antes da enquete');assert.doesNotMatch(sent.at(-1).text,/Quiz do grupo|ranking|Uma tentativa/);
@@ -68,7 +69,7 @@ test('voto de banido é bloqueado e !unban libera',async()=>{
 });
 test('falha ao enviar enquete manda a pergunta completa depois da introdução',async()=>{
     pollFails=true;const group='poll-fallback@g.us';await run('!quiz','111',group);pollFails=false;
-    assert.equal(sent.at(-2).text,`🧠 ${(await round(group)).text}`);assert.match(sent.at(-1).text,/Não consegui abrir a enquete/);
+    assert.equal(sent.at(-2).text,community.formatPollIntro(await round(group)));assert.match(sent.at(-1).text,/Não consegui abrir a enquete/);
     assert.match(sent.at(-1).text,/Responda com \*!quiz A\*/);assert.match(sent.at(-1).text,/A\) /);assert.equal((await round(group)).poll,undefined);
 });
 test('falha no texto direto não abre enquete e usa a pergunta em texto',async()=>{

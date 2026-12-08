@@ -1356,8 +1356,8 @@ const banUserImpl = async (userNumber, reason, duration, aliases = []) => {
 };
 
 // Contagem e ban são persistidos juntos, na mesma operação serializada/atômica.
-export const QUIZ_VOTE_CHANGE_LIMIT=5;
-export const QUIZ_VOTE_BAN_MS=20*60*1000;
+export const QUIZ_VOTE_CHANGE_LIMIT=4;
+export const QUIZ_VOTE_BAN_MS=5*60*1000;
 const recordQuizPollVoteImpl=async({group,pollId,phone,aliases=[],letter,eventId,now=Date.now()})=>{
     if(!group?.endsWith('@g.us')||!pollId||!/^\d+$/.test(phone)||!/^([A-D])$/.test(letter)||!eventId||!Number.isFinite(now))return null;
     await loadDb();
@@ -1374,13 +1374,37 @@ const recordQuizPollVoteImpl=async({group,pollId,phone,aliases=[],letter,eventId
     if(actor.letter!==letter){actor.changes++;actor.letter=letter;}
     let ban=null;
     if(actor.changes>=QUIZ_VOTE_CHANGE_LIMIT){
-        ban={reason:'Trocas excessivas de voto na mesma enquete (5 alterações; bloqueio de 20 minutos).',aliases:ids,until:now+QUIZ_VOTE_BAN_MS};
+        ban={reason:'Trocas excessivas de voto na mesma enquete (4 alterações; bloqueio de 5 minutos).',aliases:ids,until:now+QUIZ_VOTE_BAN_MS};
         for(const [key,old] of Object.entries(imageDb.bannedUsers))if(ids.some(id=>key===id||old.aliases?.includes(id)))delete imageDb.bannedUsers[key];
         imageDb.bannedUsers[phone]=ban;
     }
     await saveDb();return ban;
 };
 export const recordQuizPollVote=inGroup(()=>'__moderation__',recordQuizPollVoteImpl);
+
+export const COMMAND_BURST_LIMIT=4;
+export const COMMAND_BURST_WINDOW_MS=10000;
+const recordCommandAttemptImpl=async({group,phone,aliases=[],eventId,now=Date.now()})=>{
+    if(!group?.endsWith('@g.us')||!/^\d+$/.test(phone)||!eventId||!Number.isFinite(now))return null;
+    await loadDb();
+    const ids=[...new Set([phone,...aliases].map(v=>String(v).split('@')[0].split(':')[0]))];
+    const active=Object.entries(imageDb.bannedUsers).find(([key,ban])=>ids.some(id=>id===key||ban.aliases?.includes(id))&&(!ban.until||ban.until>now));
+    if(active)return active[1];
+    const tracking=database.commandBursts ||= {};
+    for(const [key,row]of Object.entries(tracking))if(row.at<now-60000)delete tracking[key];
+    const key=group+':'+phone;
+    const row=tracking[key] ||= {at:now,events:[]};
+    if(row.events.some(e=>e.id===eventId))return null;
+    row.events=row.events.filter(e=>e.at>now-COMMAND_BURST_WINDOW_MS);
+    row.events.push({id:eventId,at:now});row.at=now;
+    let ban=null;
+    if(row.events.length>=COMMAND_BURST_LIMIT){
+        ban={reason:'Spam de comandos (4 tentativas em 10 segundos; bloqueio de 5 minutos).',aliases:ids,until:now+QUIZ_VOTE_BAN_MS};
+        imageDb.bannedUsers[phone]=ban;
+    }
+    await saveDb();return ban;
+};
+export const recordCommandAttempt=inGroup(()=>'__moderation__',recordCommandAttemptImpl);
 
 const banKeys=values=>new Set((Array.isArray(values)?values:[values]).filter(Boolean).map(v=>String(v).split('@')[0].split(':')[0]));
 const matchingBan=(ids,key,ban)=>ids.has(key)||ban.aliases?.some(id=>ids.has(id));

@@ -1,3 +1,4 @@
+import {quizScoreActor} from './quizPinnedRank.js';
 import {communityStore as store,groupState,InputError,messageActor,displayName} from './communityStore.js';
 import {messageIdentity} from './messageIdentityService.js';
 import {recordQuizAttempt,awardQuizPoints,penalizeQuizPoints,explanationText} from './learningService.js';
@@ -34,7 +35,7 @@ export function collectTimedAnswer(round,message,answer,now=Date.now(),g){
     if(!Number.isFinite(round.expiresAt)){round.firstVoteAt=at;round.expiresAt=at+QUIZ_WINDOW_MS;scheduleQuizEnd(message.key.remoteJid,round);}
     round.attempts[key]=answer;
     round.responses ||= [];
-    const stats=g?.stats?.[actor];
+    const stats=g?.stats?.[quizScoreActor(g,actor)];
     round.responses.push({key,actor,name:displayName(message),answer,at,order:round.responses.length,priorCorrect:stats?.correct||0,priorAttempts:stats?.attempts||0});
     return {pending:true};
 }
@@ -56,7 +57,7 @@ export async function settleTimedQuiz(group,now=Date.now()){
         for(const response of [...(r.responses||[])].sort((a,b)=>a.at-b.at||a.order-b.order)){
             const correct='ABCD'.indexOf(response.answer)===r.answer;
             recordQuizAttempt(g,response.actor,response.name,r,correct,now);
-            const before=eloFor(g.scores[response.actor]?.points);
+            const before=eloFor(g.scores[quizScoreActor(g,response.actor)]?.points);
             const score=correct?awardQuizPoints(g,response.actor,response.name,now,r,timedAward(quizPoints(r.difficulty),place++)):penalizeQuizPoints(g,response.actor,response.name,now,r,{correct:response.priorCorrect,attempts:response.priorAttempts},response.key);
             const elo=eloFor(score.points);
             r.results.push({...response,correct,points:score.points,awarded:score.awarded||0,lost:score.lost||0,accuracyExtra:score.accuracyExtra||0,elo:elo.label,promoted:elo.label!==before.label});

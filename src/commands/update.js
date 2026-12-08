@@ -1,5 +1,5 @@
 import {sendReply} from '../services/evolutionApi.js';
-export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
+export const updateNotes=`📢 *Notas da atualização • 08/12/2026*
 
 🎓 *NOVO: !promove @pessoa / !rebaixa @pessoa*
 • Só o superadmin promove ou rebaixa admins de quiz, direto no grupo.
@@ -8,8 +8,8 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 • O cargo fixo antigo saiu da configuração: agora só o dono é admin fixo.
 
 🎲 *ROTAÇÃO DOS TEMAS CORRIGIDA*
-• O tema agora é sorteado pelo menos tempo desde o último uso, não pelo tamanho do acervo.
-• Temas grandes não dominam mais a fila; os 25 temas giram com muito menos repetição.
+• O próximo tema é o que está há mais tempo sem aparecer, inclusive os que já esgotaram suas inéditas.
+• Dentro de cada tema: primeiro as inéditas, depois as usadas há mais tempo. O título mostra tema e dificuldade.
 • A dificuldade passou a equilibrar pelo acervo: mais médio e fácil, em vez de vir só as difíceis que sobraram.
 
 📖 *NOVO TEMA: BÍBLIA — 200 PERGUNTAS*
@@ -30,8 +30,9 @@ export const updateNotes=`📢 *Notas da atualização • 06/12/2026*
 • Um voto por pessoa; só o primeiro conta. O autor precisa votar para somar seu SIM.
 • Os bloqueios valem em todos os grupos do bot e expiram automaticamente.
 
-🛑 *TROCAS EXCESSIVAS DE VOTO*
-• Ao trocar de opção 5 vezes na mesma enquete aberta do quiz, a pessoa fica 20 minutos sem usar o bot em todos os grupos.
+🛑 *PROTEÇÃO CONTRA SPAM*
+• 4 tentativas de comando em 10 segundos também geram bloqueio de 5 minutos. A regra inclui admins de quiz, exceto o superadmin.
+• Ao trocar de opção 4 vezes na mesma enquete aberta do quiz, a pessoa fica 5 minutos sem usar o bot em todos os grupos.
 • Só o primeiro voto conta como resposta. Repetir a mesma opção não conta como troca.
 
 🔥 *NOVO DIFÍCIL: 400 PERGUNTAS*

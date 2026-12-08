@@ -1,5 +1,5 @@
 import {voteBanPoll,castVoteBan,startVoteBanTimers} from './services/voteBanService.js';
-import {observeQuizVote} from './services/quizVoteAbuseService.js';
+import {observeQuizVote,observeCommandAttempt} from './services/quizVoteAbuseService.js';
 import {quizNextButton} from './services/quizNextMenuService.js';
 import {administrativeControls,blockedUser,banNotice,shouldNotifyBan} from './services/moderationService.js';
 import {isOwner,isQuizAdmin,botControlCommands} from './services/permissions.js';
@@ -306,6 +306,16 @@ export async function processMessage(message, instance) {
     const identity=messageIdentity(message);
     const rateActor=identity.phone?`${identity.phone}@s.whatsapp.net`:actorId(message);
     if (command && !administrativeOverride && !(await groupAllows(remoteJid,command))) {await trace('comando desativado no grupo');return;}
+    if(command&&!verifiedPollAnswer&&!isOwner(message)){
+        if(!(await claimIncoming(instance,message)))return;
+        pollClaimed=true;
+        const restriction=await observeCommandAttempt(message,instance);
+        if(restriction){
+            cancelFlow(message);
+            if(shouldNotifyBan(message))await sendReply(instance,remoteJid,banNotice(restriction),message.key.id);
+            return;
+        }
+    }
     if (command && !verifiedPollAnswer && !administrativeOverride && !(await allowRate(remoteJid,rateActor,Date.now(),commandRateKey(command,content.slice(1).trim().split(/\s+/).slice(1))))) {
         await trace(rateActor?'limite de comandos':'remetente não identificado');
         if (rateActor && shouldWarnRate(remoteJid,Date.now(),rateActor)) await sendReply(instance,remoteJid,'⏳ Você repetiu este comando muitas vezes. Aguarde um pouco para usá-lo novamente.',message.key.id);

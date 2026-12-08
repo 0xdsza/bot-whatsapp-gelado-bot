@@ -27,11 +27,11 @@ test('prioridade estrita para inéditas, depois última utilização mais antiga
     history.a=known(40);assert.deepEqual(rotationPriorityPool(all,history),[{id:'b'}]);
     history.b={lastAskedAt:null,legacySeen:true};assert.deepEqual(rotationPriorityPool(all,history),[{id:'b'}]);
 });
-test('tema/dificuldade são respeitados; variedade de temas não antecipa uma pergunta repetida',()=>{
+test('tema/dificuldade são respeitados e temas esgotados continuam na rotação',()=>{
     const history=Object.fromEntries(quizQuestions.map(q=>[q.id,known(now)]));
     const unseen=quizQuestions.filter(q=>q.category==='Direito Penal');for(const q of unseen)delete history[q.id];
     const q=selectLearningQuestion([], 'Direito Penal',{},()=>0,[],{category:'Direito Penal',count:2},history);
-    assert.equal(q.category,'Direito Penal');assert.ok(!history[q.id]);
+    assert.notEqual(q.category,'Direito Penal');
     const hard=quizQuestions.find(q=>q.category==='Direito Penal'&&q.difficulty==='Difícil');
     for(const q of unseen)history[q.id]=known(now);history[hard.id]=known(1);
     const oldest=selectLearningQuestion([],undefined,{category:'Direito Penal',difficulty:'Difícil'},()=>0,[],undefined,history);
@@ -86,4 +86,26 @@ test('desafio registra só cada questão aberta, sem marcar as quatro futuras co
     g=await state(group);assert.equal(Object.keys(g.quizQuestionHistory).length,2);assert.equal(g.quizQuestionHistory[first].lastAskedAt,now+1);
     assert.equal(g.quizQuestionHistory[g.challenge.round.questionId].lastAskedAt,now+3);await cancelChallenge(m(group),now+4);
     assert.equal(Object.keys((await state(group)).quizQuestionHistory).length,2);
+});
+test('percorre todos os temas disponíveis antes de repetir e não repete perguntas inéditas',()=>{
+    const history={},categories=new Set(quizQuestions.map(q=>q.category));
+    const chosen=[];
+    for(let i=0;i<categories.size*3;i++){
+        const q=selectLearningQuestion([],chosen.at(-1)?.category,{},()=>0,[],undefined,history);
+        assert.ok(!history[q.id]);
+        history[q.id]=known(now+i);chosen.push(q);
+        if(i>=categories.size-1)assert.equal(new Set(chosen.slice(-categories.size).map(q=>q.category)).size,categories.size);
+    }
+});
+
+test('tema sem inéditas volta pelo histórico mais antigo sem ser excluído do rodízio',()=>{
+ const history=Object.fromEntries(quizQuestions.map(q=>[q.id,known(now)]));
+ const old=quizQuestions.filter(q=>q.category==='Cultura');
+ for(const q of old)history[q.id]=known(1);
+ const unseen=quizQuestions.find(q=>q.category==='Bíblia');delete history[unseen.id];
+ const first=selectLearningQuestion([],undefined,{},()=>0,[],undefined,history);
+ // Bíblia nunca utilizada no registro escolhido pode competir; ambos os temas serão servidos antes dos recentes.
+ assert.ok(['Cultura','Bíblia'].includes(first.category));
+ const repeated=selectLearningQuestion([],undefined,{category:'Cultura'},()=>0,[],undefined,history);
+ assert.equal(repeated.category,'Cultura');assert.equal(history[repeated.id].lastAskedAt,1);
 });

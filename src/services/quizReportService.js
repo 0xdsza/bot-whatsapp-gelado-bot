@@ -1,3 +1,4 @@
+import {pinnedQuizRank} from './quizPinnedRank.js';
 import {formatQuizExpiry} from './quizExpiryText.js';
 import {communityStore,InputError} from './communityStore.js';
 import {getGroupMetadata} from './evolutionApi.js';
@@ -26,6 +27,11 @@ export function buildQuizReport(g={},data,now=Date.now()) {
         if(!row||left&&right&&left!==right)continue;
         for(const id of [alias,target])if(id==='owner'||normalizedJid(id)){row.aliases.add(id);byAlias.set(id,row);}
     }
+    const pin=pinnedQuizRank(g),pinnedMember=pin?members.get(`${pin.phone}@s.whatsapp.net`):null;
+    if(pinnedMember)for(const alias of pin.aliases){
+        const other=byAlias.get(alias);if(other&&other!==pinnedMember)continue;
+        pinnedMember.aliases.add(alias);byAlias.set(alias,pinnedMember);
+    }
     const copy=structuredClone(g),today=brazilDay(now);
     const daily=g.quizDaily?.date===today?structuredClone(g.quizDaily):{date:today,counts:{}};
     daily.extraAliases={};copy.quizDaily=daily;copy.scores ||= {};
@@ -38,7 +44,7 @@ export function buildQuizReport(g={},data,now=Date.now()) {
         const attempts=stats.reduce((n,s)=>n+(s.attempts||0),0),correct=stats.reduce((n,s)=>n+(s.correct||0),0);
         const score=aliases.map(id=>g.scores?.[id]).find(s=>s?.name);
         const name=safeName(stats.find(s=>s.name)?.name||score?.name||member.name)||`Contato ${member.key.split('@')[0]}`;
-        rows.push({key:member.key,name,available:wallet.available,used:wallet.used,spent:wallet.spent,extras:wallet.extras,donated:wallet.donated,donationExpiresAt:wallet.donationExpiresAt,
+        rows.push({key:member.key,name,...(member===pinnedMember?{position:0}:{}),available:wallet.available,used:wallet.used,spent:wallet.spent,extras:wallet.extras,donated:wallet.donated,donationExpiresAt:wallet.donationExpiresAt,
             dailyLimit:wallet.dailyLimit,bonus:wallet.bonus,unlimited:wallet.unlimited,attempts,correct,
             accuracy:attempts?correct/attempts:0,penaltyExtra:accuracyPenalty(correct,attempts)});
     }
@@ -66,9 +72,11 @@ export function formatUsageReport(report,rawPage){
     return `📊 *USOS DE QUIZ DO GRUPO*\n🏠 ${report.name} • ${report.date.split('-').reverse().join('/')}\n━━━━━━━━━━━━━━━━━━\n\n${lines.join('\n\n')}\n\n📄 Página ${p.page}/${p.pages} • ${p.total} participantes\n${p.page<p.pages?`➡️ !usos ${p.page+1}\n`:''}🕛 Cotas renovam à meia-noite de Brasília.\n📌 Só este grupo. Consultar não gasta usos; valores consideram jogos, extras e !zerar.`;
 }
 export function formatAccuracyReport(report,rawPage){
-    const sorted=report.rows.filter(r=>r.attempts>0).sort((a,b)=>b.accuracy-a.accuracy||b.attempts-a.attempts||b.correct-a.correct||a.name.localeCompare(b.name,'pt-BR')||a.key.localeCompare(b.key));
+    const eligible=report.rows.filter(r=>r.attempts>0),pinned=eligible.filter(r=>r.position===0);
+    const sorted=eligible.filter(r=>r.position!==0).sort((a,b)=>b.accuracy-a.accuracy||b.attempts-a.attempts||b.correct-a.correct||a.name.localeCompare(b.name,'pt-BR')||a.key.localeCompare(b.key));
     const p=reportPage(sorted,rawPage);
-    if(!p.total)return '🎯 Ainda não há respostas registradas para o ranking de precisão deste grupo.';
-    const lines=p.rows.map((r,i)=>`${['🥇','🥈','🥉'][p.offset+i]||`${p.offset+i+1}.`} *${r.name}* — *${(r.accuracy*100).toLocaleString('pt-BR',{maximumFractionDigits:2})}%*\n✅ ${r.correct}/${r.attempts} acertos • ❌ ${r.attempts-r.correct} erros${r.penaltyExtra?` • ⚠️ +${r.penaltyExtra} no próximo erro`:''}`);
-    return `🎯 *RANKING DE PRECISÃO*\n🏠 ${report.name}\n━━━━━━━━━━━━━━━━━━\n\n${lines.join('\n\n')}\n\n📄 Página ${p.page}/${p.pages} • ${p.total} participantes com respostas\n${p.page<p.pages?`➡️ !precisao ${p.page+1}\n`:''}⚖️ Maior precisão; empate: mais respostas.\n📌 Pelo menos uma resposta registrada. Quiz e desafios deste grupo; treino não conta. Atualiza após a apuração.`;
+    if(!p.total&&!pinned.length)return '🎯 Ainda não há respostas registradas para o ranking de precisão deste grupo.';
+    const format=(r,prefix)=>`${prefix} *${r.name}* — *${(r.accuracy*100).toLocaleString('pt-BR',{maximumFractionDigits:2})}%*\n✅ ${r.correct}/${r.attempts} acertos • ❌ ${r.attempts-r.correct} erros${r.penaltyExtra?` • ⚠️ +${r.penaltyExtra} no próximo erro`:''}`;
+    const lines=[...pinned.map(r=>format(r,'👑 0.')),...p.rows.map((r,i)=>format(r,['🥇','🥈','🥉'][p.offset+i]||`${p.offset+i+1}.`))];
+    return `🎯 *RANKING DE PRECISÃO*\n🏠 ${report.name}\n━━━━━━━━━━━━━━━━━━\n\n${lines.join('\n\n')}\n\n📄 Página ${p.page}/${p.pages} • ${p.total+pinned.length} participantes com respostas\n${p.page<p.pages?`➡️ !precisao ${p.page+1}\n`:''}⚖️ Maior precisão; empate: mais respostas.\n📌 Pelo menos uma resposta registrada. Quiz e desafios deste grupo; treino não conta. Atualiza após a apuração.`;
 }
