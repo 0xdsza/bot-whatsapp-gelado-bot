@@ -1,7 +1,7 @@
 import {randomUUID} from 'node:crypto';
 import {voteBanStore,checkBan} from './imageRankService.js';
 import {prepareMessageIdentity,resolveGroupIdentity,normalizedJid} from './messageIdentityService.js';
-import {isOwner,isQuizAdmin,isGroupAdmin} from './permissions.js';
+import {isOwner,isGroupAdmin} from './permissions.js';
 import {sendPoll,sendMessage} from './evolutionApi.js';
 import {serialWork} from './storage.js';
 import {recordEvent} from './operationsService.js';
@@ -17,7 +17,7 @@ export async function startVoteBan(message,instance,{poll=sendPoll,now=Date.now(
         creator=await prepareMessageIdentity(message,instance,{enrich:true});
         target=await resolveGroupIdentity(group,mentions[0],instance,{refresh:true});
         if(!creator.matched||!target.matched)throw Error('not-member');
-        adminExempt=isOwner(message)||isQuizAdmin(message)||await isGroupAdmin(message,instance);
+        adminExempt=isOwner(message)||await isGroupAdmin(message,instance);
     }catch{throw new InputError('Não consegui confirmar os participantes e os administradores do grupo. Tente novamente.');}
     if(creator.phone===target.phone)throw new InputError('Você não pode abrir voteban contra si mesmo.');
     if(isOwner({key:{remoteJid:group,participant:target.phone+'@s.whatsapp.net'}}))throw new InputError('O superadmin não pode ser banido.');
@@ -61,7 +61,7 @@ export function voteBanResult(round){
         ?(round.penalty.until?'O bloqueio anterior, mais longo, foi mantido.':'O bloqueio permanente anterior foi mantido.')
         :`Bloqueio de ${duration} minutos do bot em todos os grupos. Liberação automática.`;
     if(round.approved)return `🚫 *Voteban aprovado: ${yes}/${VOTE_BAN_REQUIRED} votos SIM.*\nAlvo: ${round.target.phone}\n${restriction}`;
-    return `🗳️ *Voteban encerrado: ${yes}/${VOTE_BAN_REQUIRED} votos SIM.*\nO alvo ${round.target.phone} não foi banido por esta votação.\n`+(round.adminExempt?'Quem iniciou era administrador ao abrir a votação e está isento da penalidade.':`Quem iniciou: ${round.creator.phone}.\n${restriction}`);
+    return `🗳️ *Voteban encerrado: ${yes}/${VOTE_BAN_REQUIRED} votos SIM.*\nO alvo ${round.target.phone} não foi banido por esta votação.\n`+(round.adminExempt?'Quem iniciou era administrador do grupo ou o superadmin ao abrir a votação e está isento da penalidade.':`Quem iniciou: ${round.creator.phone}.\n${restriction}`);
 }
 export async function runVoteBanTimers({now=Date.now(),send=sendMessage}={}){
     for(const round of await voteBanStore('due',{},now)){

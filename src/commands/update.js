@@ -26,7 +26,7 @@ export const updateNotes=`📢 *Notas da atualização • 08/12/2026*
 
 🗳️ *NOVO: !voteban @pessoa*
 • Enquete de 2 minutos; 4 pessoas votando SIM banem o alvo do bot por 30 minutos.
-• Sem 4 votos SIM, quem iniciou recebe ban de 10 minutos, exceto quem era administrador ao abrir.
+• Sem 4 votos SIM, quem iniciou recebe ban de 10 minutos, exceto administradores do grupo e o superadmin.
 • Um voto por pessoa; só o primeiro conta. O autor precisa votar para somar seu SIM.
 • Os bloqueios valem em todos os grupos do bot e expiram automaticamente.
 
